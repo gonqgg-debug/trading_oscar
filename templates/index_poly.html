@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New Markets Scoring + AI</title>
+  <!--
+    New Markets Scoring + AI
+
+    Data model (stored in localStorage under key "nm_state")
+      - markets: array of { id, country, city, iso2, wb_code, slug }
+      - weights: { macro, tourism, supply, developers, profitability, partners, geography_lifestyle, longterm_buy }
+      - params: normalization min/max values for indicators (editable)
+      - datasets: mapping market_id -> {
+          macro: { gdp_per_capita_usd, inflation_pct, fx_to_usd, as_of, source_url },
+          tourism: { arrivals_intl, avg_spend_usd, avg_stay_nights, seasonality_index, as_of, source_url },
+          supply: { listings_total, adr_usd, occupancy_pct, revpar_usd, hosts_count, multihost_pct, as_of, source_url },
+          developers: [ { name, market_share_pct } ],
+          partners: [ { company, strength_1_5 } ],
+          profitability: { cap_rate_pct, as_of, source_url }
+        }
+      - ui: per-market inputs { geography_lifestyle, longterm_buy }
+
+    How to add a new market
+      1) Add a market object to state.markets.
+      2) Optionally provide datasets[state.market_id] with initial values.
+      3) The UI selectors and report will automatically include the new market.
+
+    How a real API adapter would replace the mock
+      - Replace aiMock/apiAdapters.mockFetch* with real fetch calls to providers (World Bank, TradingEconomics, UNWTO/WTTC, AirDNA/InsideAirbnb).
+      - Map API fields into datasets[state.selectedMarketId], set as_of/url from provider response.
+      - Save state to localStorage, then trigger recompute and rerender. The AI panel reads state only.
+  -->
+  <style>
+    :root {
+      --bg: #0c0d0f;
+      --panel: #14161a;
+      --panel-2: #191c22;
+      --text: #e6e8eb;
+      --muted: #a3a9b3;
+      --accent: #4f8cff;
+      --accent-2: #7bd389;
+      --warning: #ffcc66;
+      --danger: #ff6b6b;
+      --ok: #5bd4b4;
+      --pill: #242933;
+      --border: #2a2f39;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    input, select, textarea {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px;
+      border-radius: 8px;
+      width: 100%;
+    }
+    textarea { resize: vertical; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 5;
+      background: linear-gradient(180deg, rgba(20,22,26,0.95), rgba(20,22,26,0.9));
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1400px; margin: 0 auto; padding: 12px 16px;
+      display: flex; align-items: center; gap: 12px; justify-content: space-between;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo img { height: 28px; width: auto; display: block; filter: brightness(1); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge { padding: 4px 8px; border-radius: 999px; background: var(--pill); color: var(--muted); font-size: 12px; }
+    .badge.ok { color: var(--ok); }
+
+    .layout {
+      max-width: 1400px; margin: 0 auto; padding: 16px;
+      display: grid; gap: 16px;
+      grid-template-columns: 300px 1fr 360px;
+    }
+    @media (max-width: 1200px) {
+      .layout { grid-template-columns: 280px 1fr; }
+      #ai-panel { grid-column: 1 / -1; }
+    }
+    @media (max-width: 800px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .panel h3 { margin: 0; padding: 12px 12px; border-bottom: 1px solid var(--border); background: var(--panel-2); font-size: 14px; color: var(--muted); }
+    .panel-body { padding: 12px; display: grid; gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: #14171d; }
+
+    .sticky-header { position: sticky; top: 56px; z-index: 4; background: var(--panel-2); padding: 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+    .pill { padding: 4px 10px; border-radius: 999px; background: var(--pill); font-weight: 700; }
+    .pill.go { color: var(--ok); }
+    .pill.watch { color: var(--warning); }
+    .pill.nogo { color: var(--danger); }
+
+    .scores-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 900px) { .scores-grid { grid-template-columns: repeat(2, 1fr); } }
+    .score-card { padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: #14171d; }
+    .score-card .label { color: var(--muted); font-size: 12px; }
+    .score-card .value { font-size: 20px; font-weight: 800; }
+
+    .list { display: grid; gap: 8px; }
+    .list .item { padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: #14171d; }
+
+    .chart { width: 100%; height: 220px; }
+    .chart.hidden { display: none; }
+
+    .accordion { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .accordion details summary { list-style: none; cursor: pointer; padding: 10px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border); font-weight: 600; }
+    .accordion details[open] summary { border-bottom: 1px solid var(--border); }
+    .accordion .content { padding: 12px; display: grid; gap: 8px; }
+
+    .small { font-size: 12px; color: var(--muted); }
+    .muted { color: var(--muted); }
+
+    .toasts { position: fixed; bottom: 16px; right: 16px; display: grid; gap: 8px; z-index: 10; }
+    .toast { background: #14171d; border: 1px solid var(--border); padding: 10px 12px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,.3); }
+  </style>
+</head>
+<body>
+  <div class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="logo">
+        <img id="app-logo" alt="NOK logo" aria-hidden="true" />
+        <div style="font-weight:800; font-size:18px;">New Markets Scoring + AI</div>
+        <span id="mock-badge" class="badge" aria-live="polite">Disconnected</span>
+      </div>
+      <div class="actions" role="toolbar" aria-label="App actions">
+        <button id="btn-mock-connect" aria-label="Mock Connect APIs">Mock Connect APIs</button>
+        <button id="btn-set-logo" class="ghost" aria-label="Set Logo">Set Logo</button>
+        <button id="btn-import" class="ghost" aria-label="Import">Import CSV/JSON</button>
+        <button id="btn-export" class="ghost" aria-label="Export JSON">Export JSON</button>
+        <button id="btn-reset" class="ghost" aria-label="Reset">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout" role="main">
+    <div id="left-panel" class="panel" aria-label="Controls">
+      <h3>Controls</h3>
+      <div class="panel-body">
+        <div class="row">
+          <label for="country-select" class="small" style="width:120px;">Country</label>
+          <select id="country-select" aria-label="Select Country"></select>
+        </div>
+        <div class="row">
+          <label for="city-select" class="small" style="width:120px;">City</label>
+          <select id="city-select" aria-label="Select City"></select>
+        </div>
+        <div class="accordion">
+          <details open>
+            <summary>Weights</summary>
+            <div id="weights-container" class="content"></div>
+          </details>
+          <details>
+            <summary>Params</summary>
+            <div id="params-container" class="content"></div>
+          </details>
+          <details>
+            <summary>Per-Market Inputs</summary>
+            <div class="content">
+              <div class="grid-2">
+                <div>
+                  <label for="input-geo">Geography & Lifestyle (0-100)</label>
+                  <input id="input-geo" type="number" min="0" max="100" />
+                </div>
+                <div>
+                  <label for="input-ltb">Long-term Buy (0-100)</label>
+                  <input id="input-ltb" type="number" min="0" max="100" />
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+        <button id="btn-recalc">Recalculate Score</button>
+      </div>
+    </div>
+
+    <div id="main-panel" class="panel" aria-label="Report">
+      <div class="sticky-header">
+        <div id="market-title" style="font-weight:800;">-</div>
+        <div class="row" style="gap:8px;">
+          <div id="status-pill" class="pill">Status</div>
+          <div id="total-score" class="pill">0</div>
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <div class="panel">
+          <h3>Overview</h3>
+          <div class="panel-body">
+            <div id="overview-meta" class="list"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Scores</h3>
+          <div class="panel-body">
+            <div id="scores-grid" class="scores-grid"></div>
+            <canvas id="subscores-chart" class="chart" aria-label="Subscores Chart"></canvas>
+          </div>
+        </div>
+
+        <div class="panel" id="devs-panel">
+          <h3>Developers</h3>
+          <div class="panel-body">
+            <div class="row" style="gap:8px;">
+              <div class="kv"><div>HHI</div><div id="dev-hhi">-</div></div>
+              <div class="kv"><div>Concentration</div><div id="dev-concentration">-</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" id="highlights-panel">
+          <h3>Highlights</h3>
+          <div class="panel-body">
+            <div id="highlights-list" class="list"></div>
+          </div>
+        </div>
+
+        <div class="panel" id="charts-panel">
+          <h3>Charts</h3>
+          <div class="panel-body">
+            <canvas id="adr-revpar-chart" class="chart"></canvas>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Opportunities / Red Flags</h3>
+          <div class="panel-body">
+            <div class="grid-2">
+              <div>
+                <div class="small">Opportunities</div>
+                <div id="opportunities" class="list"></div>
+              </div>
+              <div>
+                <div class="small">Red Flags</div>
+                <div id="redflags" class="list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Methodology</h3>
+          <div class="panel-body" id="methodology"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="ai-panel" class="panel" aria-label="AI Panel">
+      <h3>AI Assistant (POC)</h3>
+      <div class="panel-body">
+        <div>
+          <label class="small">System Prompt (read-only)</label>
+          <textarea id="ai-system" rows="6" readonly></textarea>
+        </div>
+        <div>
+          <label for="ai-input">Request</label>
+          <textarea id="ai-input" rows="4" placeholder="e.g., Evaluate Mexico City for Q2 2026 build-to-rent"></textarea>
+        </div>
+        <button id="btn-ask-ai">Ask AI</button>
+        <div class="accordion">
+          <details>
+            <summary>Tool-Call Transcript</summary>
+            <div class="content" style="max-height:220px; overflow:auto;">
+              <div class="small">getMarketState(market_id)</div>
+              <pre id="transcript-state" style="white-space:pre-wrap;"></pre>
+              <div class="small">computeAnswer(request, marketState)</div>
+              <pre id="transcript-answer" style="white-space:pre-wrap;"></pre>
+            </div>
+          </details>
+        </div>
+        <div class="panel">
+          <h3>AI Output</h3>
+          <div class="panel-body" id="ai-output" style="overflow:auto; max-height:320px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" aria-live="polite" aria-atomic="true" id="toasts"></div>
+
+  <script>
+    // ------------------------------
+    // state module
+    // ------------------------------
+    const storageKey = "nm_state";
+    const State = (() => {
+      const defaultState = () => ({
+        version: 1,
+        selectedMarketId: "MX-CDMX",
+        markets: [
+          { id: "MX-CDMX", country: "Mexico", city: "Ciudad de México", iso2: "MX", wb_code: "MEX", slug: "mx-cdmx" },
+          { id: "DO-PUJ", country: "Dominican Republic", city: "Punta Cana", iso2: "DO", wb_code: "DOM", slug: "do-puj" },
+          { id: "CO-MDE", country: "Colombia", city: "Medellín", iso2: "CO", wb_code: "COL", slug: "co-mde" },
+          { id: "PT-LIS", country: "Portugal", city: "Lisboa", iso2: "PT", wb_code: "PRT", slug: "pt-lis" }
+        ],
+        weights: { macro:0.10, tourism:0.10, supply:0.15, developers:0.10, profitability:0.25, partners:0.15, geography_lifestyle:0.10, longterm_buy:0.05 },
+        params: {
+          GDPpc_min: 3000, GDPpc_max: 60000,
+          Inflation_min: 1, Inflation_max: 20,
+          Arrivals_min: 100000, Arrivals_max: 100000000,
+          Spend_min: 100, Spend_max: 2000,
+          Seasonality_min: 0, Seasonality_max: 100,
+          Occ_min: 30, Occ_max: 90,
+          RevPAR_min: 20, RevPAR_max: 300,
+          CapRate_min: 0.03, CapRate_max: 0.15
+        },
+        datasets: {
+          "MX-CDMX": {
+            macro: { gdp_per_capita_usd: 14158, inflation_pct: 4.6, fx_to_usd: 17.2, as_of: "2024", source_url: "https://api.worldbank.org/..." },
+            tourism: { arrivals_intl: 36306000, avg_spend_usd: 404, avg_stay_nights: 6, seasonality_index: 70, as_of: "2024", source_url: "https://datatur.sectur.gob.mx/..." },
+            supply: { listings_total: 55000, adr_usd: 134, occupancy_pct: 62, revpar_usd: 83, hosts_count: 18000, multihost_pct: 0.35, as_of: "2025-09", source_url: "https://insideairbnb.com/..." },
+            developers: [ { name:"Dev A", market_share_pct:0.18 }, { name:"Dev B", market_share_pct:0.12 }, { name:"Others", market_share_pct:0.70 } ],
+            partners: [ { company:"Local PM X", strength_1_5:4 }, { company:"OTA Partner", strength_1_5:3 } ],
+            profitability: { cap_rate_pct: 0.085, as_of: "2025", source_url: "https://example.com/caprate" }
+          }
+        },
+        ui: { perMarket: { "MX-CDMX": { geography_lifestyle: 70, longterm_buy: 65 } } },
+        flags: { mockConnected: false }
+      });
+
+      function load() {
+        try {
+          const raw = localStorage.getItem(storageKey);
+          if (!raw) return defaultState();
+          return JSON.parse(raw);
+        } catch (e) {
+          return defaultState();
+        }
+      }
+      function save(s) {
+        localStorage.setItem(storageKey, JSON.stringify(s));
+      }
+      function reset() {
+        const s = defaultState();
+        save(s);
+        return s;
+      }
+      return { load, save, reset };
+    })();
+
+    // ------------------------------
+    // utils
+    // ------------------------------
+    const Utils = {
+      clamp01: (x) => Math.max(0, Math.min(1, x)),
+      toast(msg) {
+        const c = document.getElementById('toasts');
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(() => { el.remove(); }, 3000);
+      },
+      download(filename, text) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      },
+      formatPct(v) { if (v === null || v === undefined || Number.isNaN(v)) return "-"; return (v*100).toFixed(1)+"%"; },
+      formatNum(v) { if (v === null || v === undefined || Number.isNaN(v)) return "-"; return Intl.NumberFormat().format(v); },
+      formatMoney(v) { if (v === null || v === undefined || Number.isNaN(v)) return "-"; return "$"+Intl.NumberFormat().format(v); },
+      isoNow() { return new Date().toISOString(); }
+    };
+
+    // ------------------------------
+    // normalization and compute
+    // ------------------------------
+    const Compute = (() => {
+      function normMinMax(v, min, max, invert = false) {
+        if (v === null || v === undefined || Number.isNaN(v)) return null;
+        if (min === max) return 0.5; // avoid div by zero
+        let n = (v - min) / (max - min);
+        n = Utils.clamp01(n);
+        if (invert) n = 1 - n;
+        return n;
+      }
+
+      function calcHHI(developers) {
+        if (!Array.isArray(developers) || developers.length === 0) return null;
+        const hhi = developers.reduce((acc, d) => acc + Math.pow(d.market_share_pct || 0, 2), 0);
+        return hhi;
+      }
+
+      function subScores(state, marketId) {
+        const p = state.params;
+        const d = (state.datasets[marketId] || {});
+        const macro = d.macro || {};
+        const tourism = d.tourism || {};
+        const supply = d.supply || {};
+        const developers = d.developers || [];
+        const partners = d.partners || [];
+        const profitability = d.profitability || {};
+        const ui = (state.ui.perMarket && state.ui.perMarket[marketId]) || {};
+
+        const gdp_pc_norm = normMinMax(macro.gdp_per_capita_usd, p.GDPpc_min, p.GDPpc_max, false);
+        const inflation_norm_inv = normMinMax(macro.inflation_pct, p.Inflation_min, p.Inflation_max, true);
+        const macroParts = [gdp_pc_norm, inflation_norm_inv].filter(v => v !== null);
+        const macroScore = macroParts.length ? Math.round((macroParts.reduce((a,b)=>a+b,0)/macroParts.length)*100) : null;
+
+        const arrivals_norm = normMinMax(tourism.arrivals_intl, p.Arrivals_min, p.Arrivals_max, false);
+        const spend_norm = normMinMax(tourism.avg_spend_usd, p.Spend_min, p.Spend_max, false);
+        const seasonality_inv_norm = normMinMax(tourism.seasonality_index, p.Seasonality_min, p.Seasonality_max, true);
+        const tourismParts = [arrivals_norm, spend_norm, seasonality_inv_norm].filter(v => v !== null);
+        const tourismScore = tourismParts.length ? Math.round((tourismParts.reduce((a,b)=>a+b,0)/tourismParts.length)*100) : null;
+
+        const occupancy_norm = normMinMax(supply.occupancy_pct, p.Occ_min, p.Occ_max, false);
+        const revpar_norm = normMinMax(supply.revpar_usd, p.RevPAR_min, p.RevPAR_max, false);
+        const supplyParts = [occupancy_norm, revpar_norm].filter(v => v !== null);
+        const supplyScore = supplyParts.length ? Math.round((supplyParts.reduce((a,b)=>a+b,0)/supplyParts.length)*100) : null;
+
+        const hhi = calcHHI(developers);
+        const devScore = (hhi !== null) ? Math.round((1 - Utils.clamp01(hhi)) * 100) : null; // HHI uses decimal shares
+
+        const cap_rate_norm = normMinMax(profitability.cap_rate_pct, p.CapRate_min, p.CapRate_max, false);
+        const profitParts = [cap_rate_norm, revpar_norm].filter(v => v !== null);
+        const profitabilityScore = profitParts.length ? Math.round((profitParts.reduce((a,b)=>a+b,0)/profitParts.length)*100) : null;
+
+        const partnersScore = Array.isArray(partners) && partners.length ? Math.round((partners.reduce((a,b)=>a + (b.strength_1_5||0), 0)/partners.length) * 20) : null;
+
+        const geo = (typeof ui.geography_lifestyle === 'number') ? Math.round(Utils.clamp01(ui.geography_lifestyle/100)*100) : null;
+        const ltb = (typeof ui.longterm_buy === 'number') ? Math.round(Utils.clamp01(ui.longterm_buy/100)*100) : null;
+
+        const subs = { macro: macroScore, tourism: tourismScore, supply: supplyScore, developers: devScore, profitability: profitabilityScore, partners: partnersScore, geography_lifestyle: geo, longterm_buy: ltb };
+        return { subs, helpers: { hhi, revpar_norm } };
+      }
+
+      function totalScore(state, marketId, subs) {
+        const w = state.weights;
+        let sumWeights = 0; let total = 0;
+        for (const k of Object.keys(w)) {
+          const s = subs[k];
+          if (s !== null && s !== undefined) {
+            sumWeights += w[k];
+            total += s * w[k];
+          }
+        }
+        if (sumWeights === 0) return 0;
+        return Math.round(total);
+      }
+
+      function statusFromScore(total) {
+        if (total >= 75) return "GO";
+        if (total >= 50) return "WATCH";
+        return "NO GO";
+      }
+
+      function coveragePct(subs) {
+        const vals = Object.values(subs);
+        const present = vals.filter(v => v !== null && v !== undefined).length;
+        return Math.round((present / vals.length) * 100);
+      }
+
+      function rules(state, marketId, helpers) {
+        const d = (state.datasets[marketId] || {});
+        const macro = d.macro || {};
+        const supply = d.supply || {};
+        const profitability = d.profitability || {};
+        const devs = d.developers || [];
+        const p = state.params;
+        const opp = [];
+        const red = [];
+        if (typeof macro.inflation_pct === 'number' && macro.inflation_pct > (p.Inflation_max * 0.8)) {
+          red.push("Inflation elevated");
+        }
+        if (typeof profitability.cap_rate_pct === 'number' && profitability.cap_rate_pct >= p.CapRate_min && typeof supply.occupancy_pct === 'number' && supply.occupancy_pct >= p.Occ_min) {
+          opp.push("Attractive yield");
+        }
+        const hhi = helpers.hhi;
+        if (hhi !== null && hhi > 0.25) {
+          red.push("Developer concentration high");
+        }
+        return { opportunities: opp, red_flags: red };
+      }
+
+      return { normMinMax, subScores, totalScore, statusFromScore, coveragePct, rules };
+    })();
+
+    // ------------------------------
+    // charts
+    // ------------------------------
+    const Charts = (() => {
+      function drawBars(canvas, labels, values) {
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width = canvas.clientWidth; const h = canvas.height = canvas.clientHeight;
+        ctx.clearRect(0,0,w,h);
+        const maxVal = 100;
+        const padding = 24; const gap = 8;
+        const barW = (w - padding*2 - gap*(labels.length-1)) / labels.length;
+        ctx.font = '12px system-ui';
+        ctx.fillStyle = '#a3a9b3';
+        labels.forEach((label, i) => {
+          const v = (values[i] ?? 0);
+          const x = padding + i*(barW+gap);
+          const bh = Math.max(0, (v/maxVal) * (h - padding*2));
+          const y = h - padding - bh;
+          ctx.fillStyle = '#2a2f39';
+          ctx.fillRect(x, padding, barW, h - padding*2);
+          ctx.fillStyle = '#4f8cff';
+          ctx.fillRect(x, y, barW, bh);
+          ctx.fillStyle = '#a3a9b3';
+          ctx.fillText(String(label), x, h - 6);
+          ctx.fillText((v ?? 0).toString(), x, y - 4);
+        });
+      }
+
+      function drawLine(canvas, series) {
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width = canvas.clientWidth; const h = canvas.height = canvas.clientHeight;
+        ctx.clearRect(0,0,w,h);
+        if (!series || series.length === 0) return;
+        const xs = series.map((p, i) => i);
+        const ys = series.map(p => p.value);
+        const minY = Math.min(...ys); const maxY = Math.max(...ys);
+        const pad = 24;
+        const scaleX = (i) => pad + (i/(xs.length-1)) * (w - pad*2);
+        const scaleY = (v) => h - pad - ((v - minY)/(maxY - minY || 1)) * (h - pad*2);
+        ctx.strokeStyle = '#4f8cff'; ctx.lineWidth = 2; ctx.beginPath();
+        xs.forEach((x,i)=>{ const px = scaleX(x); const py = scaleY(ys[i]); if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
+        ctx.stroke();
+        ctx.fillStyle = '#a3a9b3'; ctx.font = '12px system-ui';
+        series.forEach((p,i)=>{ const px = scaleX(i); const py = scaleY(p.value); ctx.beginPath(); ctx.arc(px,py,3,0,Math.PI*2); ctx.fillStyle='#7bd389'; ctx.fill(); ctx.fillStyle='#a3a9b3'; ctx.fillText(p.label, px+4, py-4); });
+      }
+
+      return { drawBars, drawLine };
+    })();
+
+    // ------------------------------
+    // mock API adapters
+    // ------------------------------
+    const ApiAdapters = (() => {
+      function mockConnect(state, marketId) {
+        const nowYear = String(new Date().getFullYear());
+        const monthStr = new Date().toISOString().slice(0,7);
+        const market = state.datasets[marketId] || (state.datasets[marketId] = {});
+        market.macro = {
+          gdp_per_capita_usd: 15000,
+          inflation_pct: 5.2,
+          fx_to_usd: 18.1,
+          as_of: nowYear,
+          source_url: "https://api.worldbank.org/mock"
+        };
+        market.tourism = {
+          arrivals_intl: 38000000,
+          avg_spend_usd: 420,
+          avg_stay_nights: 6,
+          seasonality_index: 65,
+          as_of: nowYear,
+          source_url: "https://unwto.mock/api"
+        };
+        market.supply = {
+          listings_total: 60000,
+          adr_usd: 140,
+          occupancy_pct: 64,
+          revpar_usd: 90,
+          hosts_count: 20000,
+          multihost_pct: 0.36,
+          as_of: monthStr,
+          source_url: "https://insideairbnb.mock"
+        };
+        market.developers = [
+          { name: "Dev A", market_share_pct: 0.16 },
+          { name: "Dev B", market_share_pct: 0.14 },
+          { name: "Others", market_share_pct: 0.70 }
+        ];
+        market.partners = [ { company: "Local PM Y", strength_1_5: 4 }, { company: "OTA Partner", strength_1_5: 3 } ];
+        market.profitability = { cap_rate_pct: 0.088, as_of: nowYear, source_url: "https://tradingeconomics.mock/cap" };
+        state.flags.mockConnected = true;
+      }
+      return { mockConnect };
+    })();
+
+    // ------------------------------
+    // AI mock
+    // ------------------------------
+    const AiMock = (() => {
+      const SYSTEM = `You are a deterministic market analysis function. Only use provided marketState. Never invent values. Output must follow the fixed JSON schema. Use min-max normalization, exclude missing values from averages, and include citations with as_of and url for every metric in highlights and citations. Re-run with same state => same output.`;
+
+      function getMarketState(state, marketId) {
+        const { subs, helpers } = Compute.subScores(state, marketId);
+        const total = Compute.totalScore(state, marketId, subs);
+        const status = Compute.statusFromScore(total);
+        const coverage_pct = Compute.coveragePct(subs);
+        return {
+          market_id: marketId,
+          weights: state.weights,
+          params: state.params,
+          datasets: state.datasets[marketId] || {},
+          ui: (state.ui.perMarket && state.ui.perMarket[marketId]) || {},
+          computed: { subscores: subs, total, status, coverage_pct, helpers }
+        };
+      }
+
+      function computeAnswer(request, marketState) {
+        const ds = marketState.datasets || {};
+        const subs = marketState.computed.subscores;
+        const total = marketState.computed.total;
+        const status = marketState.computed.status;
+        const coverage_pct = marketState.computed.coverage_pct;
+
+        const highlights = [];
+        const citations = [];
+        function addHighlight(label, value, unit, sourceObj, fieldKey) {
+          if (value === undefined || value === null) return;
+          const as_of = sourceObj && sourceObj.as_of ? String(sourceObj.as_of) : "";
+          const url = sourceObj && sourceObj.source_url ? String(sourceObj.source_url) : "";
+          highlights.push({ label, value, unit: unit || "", as_of, source: url? new URL(url).host : "", url });
+          if (url || as_of) { citations.push({ indicator: label, source: url? new URL(url).host : "", as_of, url }); }
+        }
+
+        // Highlights from existing metrics only
+        if (ds.macro) {
+          addHighlight("GDP per capita", ds.macro.gdp_per_capita_usd, "USD", ds.macro, "gdp_per_capita_usd");
+          addHighlight("Inflation", ds.macro.inflation_pct, "pct", ds.macro, "inflation_pct");
+        }
+        if (ds.tourism) {
+          addHighlight("Intl arrivals", ds.tourism.arrivals_intl, "", ds.tourism, "arrivals_intl");
+          addHighlight("Avg spend", ds.tourism.avg_spend_usd, "USD", ds.tourism, "avg_spend_usd");
+          addHighlight("Seasonality index", ds.tourism.seasonality_index, "0-100", ds.tourism, "seasonality_index");
+        }
+        if (ds.supply) {
+          addHighlight("Occupancy", ds.supply.occupancy_pct, "pct", ds.supply, "occupancy_pct");
+          addHighlight("RevPAR", ds.supply.revpar_usd, "USD", ds.supply, "revpar_usd");
+          addHighlight("ADR", ds.supply.adr_usd, "USD", ds.supply, "adr_usd");
+        }
+        if (ds.profitability) {
+          addHighlight("Cap rate", ds.profitability.cap_rate_pct, "pct", ds.profitability, "cap_rate_pct");
+        }
+
+        // Opportunities / Red Flags
+        const rr = Compute.rules({ params: marketState.params, datasets: { [marketState.market_id]: ds } }, marketState.market_id, marketState.computed.helpers);
+
+        const output = {
+          market_id: marketState.market_id,
+          request: String(request || ""),
+          scores: { ...subs, total, status },
+          coverage_pct,
+          highlights,
+          opportunities: rr.opportunities,
+          red_flags: rr.red_flags,
+          citations,
+          method: { weights: marketState.weights, normalization: "min-max", missing_values: "exclude_from_avg" },
+          generated_at: Utils.isoNow()
+        };
+        return output;
+      }
+
+      return { SYSTEM, getMarketState, computeAnswer };
+    })();
+
+    // ------------------------------
+    // UI module
+    // ------------------------------
+    const UI = (() => {
+      let appState = State.load();
+
+      function ensurePerMarketInputs(marketId) {
+        if (!appState.ui.perMarket) appState.ui.perMarket = {};
+        if (!appState.ui.perMarket[marketId]) appState.ui.perMarket[marketId] = { geography_lifestyle: 50, longterm_buy: 50 };
+      }
+
+      function saveAndRender() {
+        State.save(appState);
+        renderAll();
+      }
+
+      function buildSelectors() {
+        const countrySel = document.getElementById('country-select');
+        const citySel = document.getElementById('city-select');
+        const grouped = {};
+        appState.markets.forEach(m => {
+          if (!grouped[m.country]) grouped[m.country] = [];
+          grouped[m.country].push(m);
+        });
+        countrySel.innerHTML = '';
+        Object.keys(grouped).sort().forEach(country => {
+          const opt = document.createElement('option');
+          opt.value = country; opt.textContent = country;
+          countrySel.appendChild(opt);
+        });
+        const currentMarket = appState.markets.find(m => m.id === appState.selectedMarketId) || appState.markets[0];
+        countrySel.value = currentMarket.country;
+        citySel.innerHTML = '';
+        grouped[countrySel.value].forEach(m => {
+          const opt = document.createElement('option'); opt.value = m.id; opt.textContent = m.city; citySel.appendChild(opt);
+        });
+        citySel.value = currentMarket.id;
+
+        countrySel.onchange = () => {
+          const list = grouped[countrySel.value] || [];
+          citySel.innerHTML = '';
+          list.forEach(m => { const opt = document.createElement('option'); opt.value = m.id; opt.textContent = m.city; citySel.appendChild(opt); });
+          if (list[0]) { appState.selectedMarketId = list[0].id; ensurePerMarketInputs(appState.selectedMarketId); saveAndRender(); }
+        };
+        citySel.onchange = () => { appState.selectedMarketId = citySel.value; ensurePerMarketInputs(appState.selectedMarketId); saveAndRender(); };
+      }
+
+      function buildWeights() {
+        const c = document.getElementById('weights-container');
+        c.innerHTML = '';
+        Object.entries(appState.weights).forEach(([k,v]) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'row';
+          const label = document.createElement('label'); label.textContent = k; label.style.width = '50%';
+          const input = document.createElement('input'); input.type = 'number'; input.step = '0.01'; input.min = '0'; input.max = '1'; input.value = v;
+          input.onchange = () => { appState.weights[k] = parseFloat(input.value)||0; State.save(appState); };
+          wrap.appendChild(label); wrap.appendChild(input); c.appendChild(wrap);
+        });
+      }
+
+      function buildParams() {
+        const c = document.getElementById('params-container');
+        c.innerHTML = '';
+        Object.entries(appState.params).forEach(([k,v]) => {
+          const wrap = document.createElement('div'); wrap.className = 'row';
+          const label = document.createElement('label'); label.textContent = k; label.style.width = '50%';
+          const input = document.createElement('input'); input.type = 'number'; input.step = 'any'; input.value = v;
+          input.onchange = () => { appState.params[k] = parseFloat(input.value); State.save(appState); };
+          wrap.appendChild(label); wrap.appendChild(input); c.appendChild(wrap);
+        });
+      }
+
+      function renderHeader(market) {
+        const { subs, helpers } = Compute.subScores(appState, market.id);
+        const total = Compute.totalScore(appState, market.id, subs);
+        const status = Compute.statusFromScore(total);
+        document.getElementById('market-title').textContent = `${market.id} — ${market.country} / ${market.city}`;
+        const pill = document.getElementById('status-pill');
+        pill.textContent = status;
+        pill.className = 'pill ' + (status === 'GO' ? 'go' : status === 'WATCH' ? 'watch' : 'nogo');
+        document.getElementById('total-score').textContent = String(total);
+      }
+
+      function renderScores(market) {
+        const { subs } = Compute.subScores(appState, market.id);
+        const grid = document.getElementById('scores-grid');
+        grid.innerHTML = '';
+        const order = ['macro','tourism','supply','developers','profitability','partners','geography_lifestyle','longterm_buy'];
+        order.forEach(k => {
+          const card = document.createElement('div'); card.className = 'score-card';
+          const label = document.createElement('div'); label.className='label'; label.textContent = k;
+          const value = document.createElement('div'); value.className='value'; value.textContent = subs[k] == null ? '-' : String(subs[k]);
+          card.appendChild(label); card.appendChild(value); grid.appendChild(card);
+        });
+        // chart
+        const labels = order.map(s=>s.replace('_','\n'));
+        const values = order.map(k => subs[k] ?? 0);
+        Charts.drawBars(document.getElementById('subscores-chart'), labels, values);
+      }
+
+      function renderOverview(market) {
+        const list = document.getElementById('overview-meta');
+        const { subs } = Compute.subScores(appState, market.id);
+        const coverage = Compute.coveragePct(subs);
+        list.innerHTML = '';
+        const items = [
+          ["Market ID", market.id],
+          ["Country", market.country],
+          ["City", market.city],
+          ["ISO2", market.iso2],
+          ["WB Code", market.wb_code],
+          ["Coverage", coverage+"%"],
+        ];
+        items.forEach(([k,v]) => {
+          const div = document.createElement('div'); div.className = 'kv';
+          const a = document.createElement('div'); a.textContent = k; const b = document.createElement('div'); b.textContent = v;
+          div.appendChild(a); div.appendChild(b); list.appendChild(div);
+        });
+      }
+
+      function renderDevelopers(market) {
+        const d = (appState.datasets[market.id]||{}); const devs = d.developers||[];
+        const hhi = devs.length ? devs.reduce((a,b)=>a+Math.pow(b.market_share_pct||0,2),0) : null;
+        document.getElementById('dev-hhi').textContent = hhi == null ? '-' : hhi.toFixed(3);
+        let concentration = '-';
+        if (hhi != null) {
+          if (hhi < 0.15) concentration = 'Low'; else if (hhi <= 0.25) concentration = 'Medium'; else concentration = 'High';
+        }
+        document.getElementById('dev-concentration').textContent = concentration;
+      }
+
+      function renderHighlights(market) {
+        const d = (appState.datasets[market.id]||{});
+        const list = document.getElementById('highlights-list'); list.innerHTML = '';
+        const entries = [];
+        if (d.macro) entries.push({ label:'GDP per capita', val:d.macro.gdp_per_capita_usd, unit:'USD', src:d.macro });
+        if (d.macro) entries.push({ label:'Inflation', val:d.macro.inflation_pct, unit:'pct', src:d.macro });
+        if (d.tourism) entries.push({ label:'Intl arrivals', val:d.tourism.arrivals_intl, unit:'', src:d.tourism });
+        if (d.tourism) entries.push({ label:'Avg spend', val:d.tourism.avg_spend_usd, unit:'USD', src:d.tourism });
+        if (d.tourism) entries.push({ label:'Seasonality index', val:d.tourism.seasonality_index, unit:'0-100', src:d.tourism });
+        if (d.supply) entries.push({ label:'Occupancy', val:d.supply.occupancy_pct, unit:'pct', src:d.supply });
+        if (d.supply) entries.push({ label:'RevPAR', val:d.supply.revpar_usd, unit:'USD', src:d.supply });
+        if (d.supply) entries.push({ label:'ADR', val:d.supply.adr_usd, unit:'USD', src:d.supply });
+        if (d.profitability) entries.push({ label:'Cap rate', val:d.profitability.cap_rate_pct, unit:'pct', src:d.profitability });
+        entries.forEach(e => {
+          if (e.val == null) return;
+          const item = document.createElement('div'); item.className = 'item';
+          const top = document.createElement('div'); top.style.display='flex'; top.style.justifyContent='space-between'; top.style.gap='8px';
+          const label = document.createElement('div'); label.textContent = e.label; label.className='small';
+          const val = document.createElement('div'); val.style.fontWeight='700';
+          val.textContent = typeof e.val === 'number' && e.unit === 'pct' ? Utils.formatPct(e.val) : (e.unit==='USD'? Utils.formatMoney(e.val) : Utils.formatNum(e.val));
+          top.appendChild(label); top.appendChild(val);
+          const cite = document.createElement('div'); cite.className='small';
+          const url = e.src && e.src.source_url ? e.src.source_url : '';
+          const asof = e.src && e.src.as_of ? e.src.as_of : '';
+          cite.innerHTML = `As of ${asof} · <a href="${url}" target="_blank" rel="noopener">${url ? new URL(url).host : ''}</a>`;
+          item.appendChild(top); item.appendChild(cite); list.appendChild(item);
+        });
+      }
+
+      function renderCharts(market) {
+        const d = (appState.datasets[market.id]||{});
+        const line = document.getElementById('adr-revpar-chart');
+        if (d.supply && typeof d.supply.adr_usd === 'number' && typeof d.supply.revpar_usd === 'number') {
+          const series = [
+            { label: 'ADR', value: d.supply.adr_usd },
+            { label: 'RevPAR', value: d.supply.revpar_usd }
+          ];
+          line.classList.remove('hidden');
+          Charts.drawLine(line, series);
+        } else {
+          line.classList.add('hidden');
+        }
+      }
+
+      function renderOppFlags(market) {
+        const { subs, helpers } = Compute.subScores(appState, market.id);
+        const rr = Compute.rules(appState, market.id, helpers);
+        const oppC = document.getElementById('opportunities'); const redC = document.getElementById('redflags');
+        oppC.innerHTML = ''; redC.innerHTML='';
+        rr.opportunities.forEach(s => { const div = document.createElement('div'); div.className='item'; div.textContent = s; oppC.appendChild(div); });
+        rr.red_flags.forEach(s => { const div = document.createElement('div'); div.className='item'; div.textContent = s; redC.appendChild(div); });
+      }
+
+      function renderMethodology() {
+        const el = document.getElementById('methodology');
+        const w = appState.weights; const p = appState.params;
+        el.innerHTML = '';
+        const section = document.createElement('div');
+        section.innerHTML = `
+          <div class="small">Normalization: min-max (inflation, seasonality inverted). Missing-data policy: exclude from average.</div>
+          <div style="margin-top:8px;" class="small"><b>Weights</b>: ${Object.entries(w).map(([k,v])=>`${k}:${v}`).join(', ')}</div>
+          <div style="margin-top:8px;" class="small"><b>Params</b>: ${Object.entries(p).map(([k,v])=>`${k}:${v}`).join(', ')}</div>
+        `;
+        el.appendChild(section);
+      }
+
+      function renderMockBadge() {
+        const badge = document.getElementById('mock-badge');
+        if (appState.flags.mockConnected) { badge.textContent = 'Connected (Mock)'; badge.classList.add('ok'); }
+        else { badge.textContent = 'Disconnected'; badge.classList.remove('ok'); }
+      }
+
+      function renderLogo() {
+        const img = document.getElementById('app-logo');
+        const dataUrl = appState.ui && appState.ui.logoDataUrl;
+        if (dataUrl) { img.src = dataUrl; img.style.visibility = 'visible'; img.setAttribute('aria-hidden','false'); }
+        else { img.removeAttribute('src'); img.style.visibility = 'hidden'; img.setAttribute('aria-hidden','true'); }
+      }
+
+      function renderPerMarketInputs(market) {
+        ensurePerMarketInputs(market.id);
+        const ui = appState.ui.perMarket[market.id];
+        const geo = document.getElementById('input-geo');
+        const ltb = document.getElementById('input-ltb');
+        geo.value = ui.geography_lifestyle;
+        ltb.value = ui.longterm_buy;
+        geo.onchange = () => { appState.ui.perMarket[market.id].geography_lifestyle = Math.max(0, Math.min(100, parseFloat(geo.value)||0)); State.save(appState); renderAll(); };
+        ltb.onchange = () => { appState.ui.perMarket[market.id].longterm_buy = Math.max(0, Math.min(100, parseFloat(ltb.value)||0)); State.save(appState); renderAll(); };
+      }
+
+      function renderAll() {
+        const market = appState.markets.find(m => m.id === appState.selectedMarketId) || appState.markets[0];
+        renderMockBadge();
+        renderLogo();
+        renderHeader(market);
+        renderScores(market);
+        renderOverview(market);
+        renderDevelopers(market);
+        renderHighlights(market);
+        renderCharts(market);
+        renderOppFlags(market);
+        renderMethodology();
+        renderPerMarketInputs(market);
+      }
+
+      function wireActions() {
+        document.getElementById('btn-recalc').onclick = () => { renderAll(); Utils.toast('Scores recalculated'); };
+        document.getElementById('btn-mock-connect').onclick = () => {
+          ApiAdapters.mockConnect(appState, appState.selectedMarketId);
+          State.save(appState); renderAll(); Utils.toast('Mock APIs connected');
+        };
+        document.getElementById('btn-export').onclick = () => {
+          Utils.download('new_markets_state.json', JSON.stringify(appState, null, 2));
+          Utils.toast('Exported JSON');
+        };
+        document.getElementById('btn-set-logo').onclick = async () => {
+          const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
+          input.onchange = async () => {
+            const file = input.files && input.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              const dataUrl = reader.result;
+              if (!appState.ui) appState.ui = {};
+              appState.ui.logoDataUrl = dataUrl;
+              State.save(appState); renderLogo(); Utils.toast('Logo updated');
+            };
+            reader.readAsDataURL(file);
+          };
+          input.click();
+        };
+        document.getElementById('btn-reset').onclick = () => {
+          appState = State.reset();
+          buildSelectors(); buildWeights(); buildParams(); renderAll();
+          Utils.toast('State reset');
+        };
+        document.getElementById('btn-import').onclick = async () => {
+          const input = document.createElement('input'); input.type = 'file'; input.accept = '.json,.csv';
+          input.onchange = async () => {
+            const file = input.files[0]; if (!file) return;
+            const text = await file.text();
+            if (file.name.endsWith('.json')) {
+              try {
+                const data = JSON.parse(text);
+                // Merge: shallow merge into state (datasets, weights, params if present)
+                if (data.datasets) {
+                  appState.datasets = { ...appState.datasets, ...data.datasets };
+                }
+                if (data.weights) appState.weights = { ...appState.weights, ...data.weights };
+                if (data.params) appState.params = { ...appState.params, ...data.params };
+                if (data.ui) appState.ui = { ...appState.ui, ...data.ui };
+                State.save(appState); renderAll(); Utils.toast('Imported JSON');
+              } catch (e) { Utils.toast('Invalid JSON'); }
+            } else if (file.name.endsWith('.csv')) {
+              // Simple CSV import: first row headers; expects columns: category,key,value,as_of,source_url,market_id (optional)
+              const rows = text.split(/\r?\n/).filter(Boolean).map(r => r.split(','));
+              const headers = rows.shift().map(h=>h.trim());
+              const idx = (name) => headers.indexOf(name);
+              rows.forEach(cols => {
+                const category = cols[idx('category')]||''; const key = cols[idx('key')]||''; const value = cols[idx('value')]||''; const as_of = cols[idx('as_of')]||''; const url = cols[idx('source_url')]||''; const mid = cols[idx('market_id')]||appState.selectedMarketId;
+                if (!appState.datasets[mid]) appState.datasets[mid] = {};
+                const dset = appState.datasets[mid];
+                if (['macro','tourism','supply','profitability'].includes(category)) {
+                  if (!dset[category]) dset[category] = {};
+                  const num = Number(value);
+                  dset[category][key] = Number.isNaN(num) ? value : num;
+                  if (as_of) dset[category].as_of = as_of; if (url) dset[category].source_url = url;
+                } else if (category === 'developers') {
+                  if (!dset.developers) dset.developers = [];
+                  const num = Number(value);
+                  dset.developers.push({ name: key, market_share_pct: Number.isNaN(num)?0:num });
+                } else if (category === 'partners') {
+                  if (!dset.partners) dset.partners = [];
+                  const num = Number(value);
+                  dset.partners.push({ company: key, strength_1_5: Number.isNaN(num)?0:num });
+                }
+              });
+              State.save(appState); renderAll(); Utils.toast('Imported CSV');
+            }
+          };
+          input.click();
+        };
+
+        // AI wiring
+        document.getElementById('ai-system').value = AiMock.SYSTEM;
+        document.getElementById('btn-ask-ai').onclick = () => {
+          const req = document.getElementById('ai-input').value.trim();
+          const marketId = appState.selectedMarketId;
+          const marketState = AiMock.getMarketState(appState, marketId);
+          const answer = AiMock.computeAnswer(req, marketState);
+          document.getElementById('transcript-state').textContent = JSON.stringify(marketState, null, 2);
+          document.getElementById('transcript-answer').textContent = JSON.stringify(answer, null, 2);
+          renderAiOutput(answer);
+          Utils.toast('AI run completed');
+        };
+      }
+
+      function renderAiOutput(json) {
+        const el = document.getElementById('ai-output');
+        el.innerHTML = '';
+        const h = document.createElement('div');
+        h.innerHTML = `
+          <div class="kv"><div>Market</div><div>${json.market_id}</div></div>
+          <div class="kv"><div>Status</div><div>${json.scores.status}</div></div>
+          <div class="kv"><div>Total</div><div>${json.scores.total}</div></div>
+          <div class="kv"><div>Coverage</div><div>${json.coverage_pct}%</div></div>
+          <div style="margin-top:8px;"><b>Scores</b></div>
+        `;
+        el.appendChild(h);
+        const sg = document.createElement('div'); sg.className='scores-grid';
+        const keys = ['macro','tourism','supply','developers','profitability','partners','geography_lifestyle','longterm_buy'];
+        keys.forEach(k => { const card = document.createElement('div'); card.className='score-card'; card.innerHTML = `<div class="label">${k}</div><div class="value">${json.scores[k] ?? '-'}</div>`; sg.appendChild(card); });
+        el.appendChild(sg);
+        const h2 = document.createElement('div'); h2.style.marginTop='8px'; h2.innerHTML = '<b>Highlights</b>';
+        el.appendChild(h2);
+        const hl = document.createElement('div'); hl.className='list';
+        (json.highlights||[]).forEach(it => { const div = document.createElement('div'); div.className='item'; div.innerHTML = `${it.label}: <b>${it.value}</b> ${it.unit||''} <span class="small">(as of ${it.as_of})</span> · <a href="${it.url}" target="_blank" rel="noopener">${it.source}</a>`; hl.appendChild(div); });
+        el.appendChild(hl);
+        const h3 = document.createElement('div'); h3.style.marginTop='8px'; h3.innerHTML = '<b>Opportunities</b>';
+        el.appendChild(h3);
+        const ol = document.createElement('div'); ol.className='list'; (json.opportunities||[]).forEach(t=>{ const dv=document.createElement('div'); dv.className='item'; dv.textContent=t; ol.appendChild(dv); }); el.appendChild(ol);
+        const h4 = document.createElement('div'); h4.style.marginTop='8px'; h4.innerHTML = '<b>Red Flags</b>';
+        el.appendChild(h4);
+        const rl = document.createElement('div'); rl.className='list'; (json.red_flags||[]).forEach(t=>{ const dv=document.createElement('div'); dv.className='item'; dv.textContent=t; rl.appendChild(dv); }); el.appendChild(rl);
+        const h5 = document.createElement('div'); h5.style.marginTop='8px'; h5.innerHTML = '<b>Citations</b>';
+        el.appendChild(h5);
+        const cl = document.createElement('div'); cl.className='list'; (json.citations||[]).forEach(c=>{ const dv=document.createElement('div'); dv.className='item'; dv.innerHTML = `${c.indicator} — <a href="${c.url}" target="_blank" rel="noopener">${c.source}</a> <span class="small">(as of ${c.as_of})</span>`; cl.appendChild(dv); }); el.appendChild(cl);
+      }
+
+      function init() {
+        // initial save to ensure persistence
+        State.save(appState);
+        buildSelectors();
+        buildWeights();
+        buildParams();
+        wireActions();
+        renderAll();
+      }
+
+      return { init };
+    })();
+
+    // boot
+    UI.init();
+  </script>
+</body>
+</html>
+
+

@@ -1,0 +1,508 @@
+{
+  "last_scan": "2026-03-20T18:00:05.464731+00:00",
+  "btc_price": 69896.0,
+  "markets_analyzed": 20,
+  "trades_placed": 5,
+  "pnl_24h": 910631.26,
+  "bot_status": "OK",
+  "last_signals": [],
+  "signals": [
+    {
+      "question": "Highest temp in Chicago on March 22: cago be 63\u00b0F or belo",
+      "signal": "BUY_YES",
+      "edge_pct": 42.5,
+      "confidence": 1.0,
+      "ev_per_dollar": 0.425,
+      "bet_usd": 250.0,
+      "strategy": "weather_noaa",
+      "reasoning": "NOAA 49F forecast, Claude estimates 100% vs market 57%"
+    },
+    {
+      "question": "Highest temp in Dallas on March 23: las be 84\u00b0F or highe",
+      "signal": "BUY_YES",
+      "edge_pct": 21.1,
+      "confidence": 0.716,
+      "ev_per_dollar": 0.211,
+      "bet_usd": 106.57,
+      "strategy": "weather_noaa",
+      "reasoning": "NOAA 86F forecast, Claude estimates 72% vs market 50%"
+    },
+    {
+      "question": "Highest temp in Chicago on March 23: cago be between 38-3",
+      "signal": "BUY_YES",
+      "edge_pct": 17.0,
+      "confidence": 0.245,
+      "ev_per_dollar": 0.17,
+      "bet_usd": 45.95,
+      "strategy": "weather_noaa",
+      "reasoning": "NOAA 40F forecast, Claude estimates 24% vs market 8%"
+    },
+    {
+      "question": "Highest temp in Seattle on March 22: ttle be between 48-4",
+      "signal": "BUY_YES",
+      "edge_pct": 16.9,
+      "confidence": 0.284,
+      "ev_per_dollar": 0.169,
+      "bet_usd": 47.74,
+      "strategy": "weather_noaa",
+      "reasoning": "NOAA 51F forecast, Claude estimates 28% vs market 12%"
+    },
+    {
+      "question": "Highest temp in Miami on March 22: mi be between 76-77\u00b0",
+      "signal": "BUY_YES",
+      "edge_pct": 16.3,
+      "confidence": 0.229,
+      "ev_per_dollar": 0.163,
+      "bet_usd": 43.63,
+      "strategy": "weather_noaa",
+      "reasoning": "NOAA 78F forecast, Claude estimates 23% vs market 7%"
+    }
+  ],
+  "arb": [],
+  "arb_checks": [
+    {
+      "question": "Bitcoin Up or Down - March 20, 2:35PM-2:40PM ET",
+      "yes": 0.505,
+      "no": 0.495,
+      "sum": 1.0
+    },
+    {
+      "question": "Bitcoin Up or Down - March 20, 2:30PM-2:45PM ET",
+      "yes": 0.505,
+      "no": 0.495,
+      "sum": 1.0
+    },
+    {
+      "question": "Bitcoin Up or Down - March 20, 2:40PM-2:45PM ET",
+      "yes": 0.505,
+      "no": 0.495,
+      "sum": 1.0
+    },
+    {
+      "question": "Bitcoin Up or Down - March 20, 3:00PM-3:15PM ET",
+      "yes": 0.5,
+      "no": 0.5,
+      "sum": 1.0
+    },
+    {
+      "question": "Bitcoin Up or Down - March 20, 2:45PM-2:50PM ET",
+      "yes": 0.505,
+      "no": 0.495,
+      "sum": 1.0
+    },
+    {
+      "question": "Bitcoin Up or Down - March 20, 2:50PM-2:55PM ET",
+      "yes": 0.505,
+      "no": 0.495,
+      "sum": 1.0
+    },
+    {
+      "question": "Bitcoin Up or Down - March 20, 2:55PM-3:00PM ET",
+      "yes": 0.505,
+      "no": 0.495,
+      "sum": 1.0
+    },
+    {
+      "question": "Bitcoin Up or Down - March 20, 3:00PM-3:05PM ET",
+      "yes": 0.505,
+      "no": 0.495,
+      "sum": 1.0
+    },
+    {
+      "question": "Bitcoin Up or Down - March 20, 3:05PM-3:10PM ET",
+      "yes": 0.505,
+      "no": 0.495,
+      "sum": 1.0
+    },
+    {
+      "question": "Bitcoin Up or Down - March 20, 3:10PM-3:15PM ET",
+      "yes": 0.505,
+      "no": 0.495,
+      "sum": 1.0
+    }
+  ],
+  "trial_day": 2,
+  "trial_bankroll": 1000.0,
+  "trial_pnl_total": 0.0,
+  "strategy_breakdown": {
+    "weather_signals": 5,
+    "kraken_signals": 0,
+    "arb_signals": 0
+  },
+  "top_weather_signals": [
+    {
+      "question": "Highest temp in Chicago on March 22: cago be 63\u00b0F or belo",
+      "signal": "BUY_YES",
+      "edge_pct": 42.5,
+      "confidence": 1.0,
+      "ev_per_dollar": 0.425,
+      "bet_usd": 250.0,
+      "strategy": "weather_noaa",
+      "reasoning": "NOAA 49F forecast, Claude estimates 100% vs market 57%"
+    },
+    {
+      "question": "Highest temp in Dallas on March 23: las be 84\u00b0F or highe",
+      "signal": "BUY_YES",
+      "edge_pct": 21.1,
+      "confidence": 0.716,
+      "ev_per_dollar": 0.211,
+      "bet_usd": 106.57,
+      "strategy": "weather_noaa",
+      "reasoning": "NOAA 86F forecast, Claude estimates 72% vs market 50%"
+    },
+    {
+      "question": "Highest temp in Chicago on March 23: cago be between 38-3",
+      "signal": "BUY_YES",
+      "edge_pct": 17.0,
+      "confidence": 0.245,
+      "ev_per_dollar": 0.17,
+      "bet_usd": 45.95,
+      "strategy": "weather_noaa",
+      "reasoning": "NOAA 40F forecast, Claude estimates 24% vs market 8%"
+    },
+    {
+      "question": "Highest temp in Seattle on March 22: ttle be between 48-4",
+      "signal": "BUY_YES",
+      "edge_pct": 16.9,
+      "confidence": 0.284,
+      "ev_per_dollar": 0.169,
+      "bet_usd": 47.74,
+      "strategy": "weather_noaa",
+      "reasoning": "NOAA 51F forecast, Claude estimates 28% vs market 12%"
+    },
+    {
+      "question": "Highest temp in Miami on March 22: mi be between 76-77\u00b0",
+      "signal": "BUY_YES",
+      "edge_pct": 16.3,
+      "confidence": 0.229,
+      "ev_per_dollar": 0.163,
+      "bet_usd": 43.63,
+      "strategy": "weather_noaa",
+      "reasoning": "NOAA 78F forecast, Claude estimates 23% vs market 7%"
+    }
+  ],
+  "open_positions": [
+    {
+      "id": 1218,
+      "ts": "2026-03-20T18:02:10.283762+00:00",
+      "question": "Highest temp in Chicago on March 22: cago be 63\u00b0F or belo",
+      "side": "BUY_YES",
+      "entry_price": 0.575,
+      "size_usd": 250.0,
+      "order_id": "PAPER-1774029730",
+      "condition_id": "0x41440a76bfdd349cc310216698117f9ffe50d81a782ce6eb1256559e690fc635",
+      "current_price": null,
+      "unrealized_pnl": 0.0
+    },
+    {
+      "id": 1219,
+      "ts": "2026-03-20T18:02:10.300537+00:00",
+      "question": "Highest temp in Dallas on March 23: las be 84\u00b0F or highe",
+      "side": "BUY_YES",
+      "entry_price": 0.505,
+      "size_usd": 106.57,
+      "order_id": "PAPER-1774029730",
+      "condition_id": "0x287b754d5c81c4f7fb000fecbb4776c48de1a23f85ddef93451b7f9f4c0b3d19",
+      "current_price": null,
+      "unrealized_pnl": 0.0
+    },
+    {
+      "id": 1220,
+      "ts": "2026-03-20T18:02:10.344474+00:00",
+      "question": "Highest temp in Chicago on March 23: cago be between 38-3",
+      "side": "BUY_YES",
+      "entry_price": 0.075,
+      "size_usd": 45.95,
+      "order_id": "PAPER-1774029730",
+      "condition_id": "0x475ea4cfac5be52b3156a1d782858e63a5312677bf3a62924d8e1dd3061de73c",
+      "current_price": null,
+      "unrealized_pnl": 0.0
+    },
+    {
+      "id": 1221,
+      "ts": "2026-03-20T18:02:10.381107+00:00",
+      "question": "Highest temp in Seattle on March 22: ttle be between 48-4",
+      "side": "BUY_YES",
+      "entry_price": 0.115,
+      "size_usd": 47.74,
+      "order_id": "PAPER-1774029730",
+      "condition_id": "0x704fe4dbc574da1493e4fc2b965505112f8979272f67f64703a7347853296bc4",
+      "current_price": null,
+      "unrealized_pnl": 0.0
+    },
+    {
+      "id": 1222,
+      "ts": "2026-03-20T18:02:10.391619+00:00",
+      "question": "Highest temp in Miami on March 22: mi be between 76-77\u00b0",
+      "side": "BUY_YES",
+      "entry_price": 0.066,
+      "size_usd": 43.63,
+      "order_id": "PAPER-1774029730",
+      "condition_id": "0x2b155aeed42c92e502f90126bfa6f0b756cb293b6274ba5a9d20f5eeef57f1c6",
+      "current_price": null,
+      "unrealized_pnl": 0.0
+    }
+  ],
+  "closed_positions": [
+    {
+      "id": 1217,
+      "ts": "2026-03-20T17:56:44.206879+00:00",
+      "question": "Highest temp in Atlanta on March 21: anta be between 78-7",
+      "side": "BUY_YES",
+      "entry_price": 0.045,
+      "exit_price": 1.0,
+      "size_usd": 54.19,
+      "pnl_usd": 1150.03,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774029404",
+      "condition_id": "0x6a593c1116f68f46e26b33470e4214c20f1c030317265d0da4fcd089d81d0ae9"
+    },
+    {
+      "id": 1216,
+      "ts": "2026-03-20T17:56:44.199806+00:00",
+      "question": "Highest temp in Dallas on March 23: las be 84\u00b0F or highe",
+      "side": "BUY_YES",
+      "entry_price": 0.505,
+      "exit_price": 1.0,
+      "size_usd": 106.06,
+      "pnl_usd": 1150.03,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774029404",
+      "condition_id": "0x287b754d5c81c4f7fb000fecbb4776c48de1a23f85ddef93451b7f9f4c0b3d19"
+    },
+    {
+      "id": 1215,
+      "ts": "2026-03-20T17:56:44.185568+00:00",
+      "question": "Highest temp in NYC on March 21:  York City be betwee",
+      "side": "BUY_YES",
+      "entry_price": 0.335,
+      "exit_price": 1.0,
+      "size_usd": 129.7,
+      "pnl_usd": 1150.03,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774029404",
+      "condition_id": "0xb2845b91c835d4f7f92ec35ee09fa1196cc782a040e1469499f7252eed9886e3"
+    },
+    {
+      "id": 1214,
+      "ts": "2026-03-20T17:56:44.176367+00:00",
+      "question": "Highest temp in Chicago on March 22: cago be 63\u00b0F or belo",
+      "side": "BUY_YES",
+      "entry_price": 0.585,
+      "exit_price": 1.0,
+      "size_usd": 249.94,
+      "pnl_usd": 1150.03,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774029404",
+      "condition_id": "0x41440a76bfdd349cc310216698117f9ffe50d81a782ce6eb1256559e690fc635"
+    },
+    {
+      "id": 1213,
+      "ts": "2026-03-20T17:56:44.166031+00:00",
+      "question": "Highest temp in Dallas on March 21: las be 98\u00b0F or highe",
+      "side": "BUY_YES",
+      "entry_price": 0.032,
+      "exit_price": 1.0,
+      "size_usd": 110.49,
+      "pnl_usd": 1150.03,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774029404",
+      "condition_id": "0x202a9686f8b633e4b6a5d2b1d3f774d7276ebc894c2b29d7658fbac837fee8ce"
+    },
+    {
+      "id": 1212,
+      "ts": "2026-03-20T17:51:48.962556+00:00",
+      "question": "Highest temp in Dallas on March 22: las be 98\u00b0F or highe",
+      "side": "BUY_YES",
+      "entry_price": 0.205,
+      "exit_price": 1.0,
+      "size_usd": 60.91,
+      "pnl_usd": 236.21,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774029108",
+      "condition_id": "0x210b13feedc70adfef1937e6686afbfdfabfa45aeba3b8a5abb0637aa7871259"
+    },
+    {
+      "id": 1211,
+      "ts": "2026-03-20T17:51:48.956759+00:00",
+      "question": "Highest temp in Dallas on March 23: las be 84\u00b0F or highe",
+      "side": "BUY_YES",
+      "entry_price": 0.505,
+      "exit_price": 1.0,
+      "size_usd": 106.06,
+      "pnl_usd": 236.21,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774029108",
+      "condition_id": "0x287b754d5c81c4f7fb000fecbb4776c48de1a23f85ddef93451b7f9f4c0b3d19"
+    },
+    {
+      "id": 1210,
+      "ts": "2026-03-20T17:51:48.949385+00:00",
+      "question": "Highest temp in NYC on March 21:  York City be betwee",
+      "side": "BUY_YES",
+      "entry_price": 0.064,
+      "exit_price": 1.0,
+      "size_usd": 85.18,
+      "pnl_usd": 236.21,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774029108",
+      "condition_id": "0xb2845b91c835d4f7f92ec35ee09fa1196cc782a040e1469499f7252eed9886e3"
+    },
+    {
+      "id": 1209,
+      "ts": "2026-03-20T17:51:48.941810+00:00",
+      "question": "Highest temp in Chicago on March 22: cago be 63\u00b0F or belo",
+      "side": "BUY_YES",
+      "entry_price": 0.585,
+      "exit_price": 1.0,
+      "size_usd": 249.4,
+      "pnl_usd": 236.21,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774029108",
+      "condition_id": "0x41440a76bfdd349cc310216698117f9ffe50d81a782ce6eb1256559e690fc635"
+    },
+    {
+      "id": 1208,
+      "ts": "2026-03-20T17:46:32.384483+00:00",
+      "question": "Highest temp in Seattle on March 23: ttle be between 48-4",
+      "side": "BUY_YES",
+      "entry_price": 0.095,
+      "exit_price": 1.0,
+      "size_usd": 44.48,
+      "pnl_usd": 423.73,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028792",
+      "condition_id": "0x8b4c783c30091ffc6717e5c38b97be64b36b8c21650f6772f09699e85f990f55"
+    },
+    {
+      "id": 1207,
+      "ts": "2026-03-20T17:46:32.372295+00:00",
+      "question": "Highest temp in Atlanta on March 23: anta be between 80-8",
+      "side": "BUY_YES",
+      "entry_price": 0.21,
+      "exit_price": 1.0,
+      "size_usd": 55.7,
+      "pnl_usd": 423.73,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028792",
+      "condition_id": "0x4eb849769894b3278cb6e911b1085fe4d95ff743ea9fd418c4b37b977b18e59b"
+    },
+    {
+      "id": 1206,
+      "ts": "2026-03-20T17:46:32.362709+00:00",
+      "question": "Highest temp in Miami on March 22: mi be between 76-77\u00b0",
+      "side": "BUY_YES",
+      "entry_price": 0.063,
+      "exit_price": 1.0,
+      "size_usd": 47.07,
+      "pnl_usd": 423.73,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028792",
+      "condition_id": "0x2b155aeed42c92e502f90126bfa6f0b756cb293b6274ba5a9d20f5eeef57f1c6"
+    },
+    {
+      "id": 1205,
+      "ts": "2026-03-20T17:46:32.350692+00:00",
+      "question": "Highest temp in Dallas on March 23: las be 84\u00b0F or highe",
+      "side": "BUY_YES",
+      "entry_price": 0.505,
+      "exit_price": 1.0,
+      "size_usd": 106.06,
+      "pnl_usd": 423.73,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028792",
+      "condition_id": "0x287b754d5c81c4f7fb000fecbb4776c48de1a23f85ddef93451b7f9f4c0b3d19"
+    },
+    {
+      "id": 1204,
+      "ts": "2026-03-20T17:46:32.334332+00:00",
+      "question": "Highest temp in Chicago on March 22: cago be 63\u00b0F or belo",
+      "side": "BUY_YES",
+      "entry_price": 0.585,
+      "exit_price": 1.0,
+      "size_usd": 249.4,
+      "pnl_usd": 423.73,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028792",
+      "condition_id": "0x41440a76bfdd349cc310216698117f9ffe50d81a782ce6eb1256559e690fc635"
+    },
+    {
+      "id": 1203,
+      "ts": "2026-03-20T17:42:20.032769+00:00",
+      "question": "Highest temp in Chicago on March 23: cago be between 36-3",
+      "side": "BUY_YES",
+      "entry_price": 0.025,
+      "exit_price": 1.0,
+      "size_usd": 58.72,
+      "pnl_usd": 2290.08,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028540",
+      "condition_id": "0x4b2161be639f1f735f1de1a378ce3b996062f0cbf82b18c5472b43f467e8e589"
+    },
+    {
+      "id": 1202,
+      "ts": "2026-03-20T17:42:20.010730+00:00",
+      "question": "Highest temp in NYC on March 21:  York City be betwee",
+      "side": "BUY_YES",
+      "entry_price": 0.335,
+      "exit_price": 1.0,
+      "size_usd": 129.7,
+      "pnl_usd": 2290.08,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028540",
+      "condition_id": "0xb2845b91c835d4f7f92ec35ee09fa1196cc782a040e1469499f7252eed9886e3"
+    },
+    {
+      "id": 1201,
+      "ts": "2026-03-20T17:42:19.990817+00:00",
+      "question": "Highest temp in Chicago on March 22: cago be 63\u00b0F or belo",
+      "side": "BUY_YES",
+      "entry_price": 0.585,
+      "exit_price": 1.0,
+      "size_usd": 250.0,
+      "pnl_usd": 522.74,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028539",
+      "condition_id": "0x41440a76bfdd349cc310216698117f9ffe50d81a782ce6eb1256559e690fc635"
+    },
+    {
+      "id": 1200,
+      "ts": "2026-03-20T17:42:19.959241+00:00",
+      "question": "Highest temp in NYC on March 22:  York City be betwee",
+      "side": "BUY_YES",
+      "entry_price": 0.22,
+      "exit_price": 1.0,
+      "size_usd": 147.44,
+      "pnl_usd": 522.74,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028539",
+      "condition_id": "0xdc097798101cba39516608ced108914990d18ec4f230d3b090cbdf11adcdcb89"
+    },
+    {
+      "id": 1199,
+      "ts": "2026-03-20T17:36:47.338503+00:00",
+      "question": "Highest temp in Dallas on March 23: las be 84\u00b0F or highe",
+      "side": "BUY_YES",
+      "entry_price": 0.505,
+      "exit_price": 1.0,
+      "size_usd": 106.57,
+      "pnl_usd": 1792.3,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028207",
+      "condition_id": "0x287b754d5c81c4f7fb000fecbb4776c48de1a23f85ddef93451b7f9f4c0b3d19"
+    },
+    {
+      "id": 1198,
+      "ts": "2026-03-20T17:36:47.323673+00:00",
+      "question": "Highest temp in Chicago on March 21: cago be between 64-6",
+      "side": "BUY_YES",
+      "entry_price": 0.0295,
+      "exit_price": 1.0,
+      "size_usd": 54.48,
+      "pnl_usd": 1792.3,
+      "outcome": "CLOSED",
+      "order_id": "PAPER-1774028207",
+      "condition_id": "0xc512f2e4eee278f75916109e4613261f97fe72cb4d07e62bf7630663a85a9727"
+    }
+  ]
+}

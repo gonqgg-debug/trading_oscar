@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oscar — Weather Terminal</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+  --bg: #080b0f;
+  --bg1: #0d1117;
+  --bg2: #111820;
+  --bg3: #161f2a;
+  --border: #1e2d3d;
+  --border2: #243040;
+  --text: #c9d1d9;
+  --text2: #8b949e;
+  --text3: #4a5568;
+  --green: #3fb950;
+  --green2: #1a4a26;
+  --red: #f85149;
+  --red2: #4a1a1a;
+  --blue: #58a6ff;
+  --blue2: #1a2a4a;
+  --yellow: #d29922;
+  --yellow2: #3a2a0a;
+  --purple: #7c6af5;
+  --purple2: #1e1a4a;
+  --cyan: #39c5cf;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Sans', monospace;
+  font-size: 13px;
+  min-height: 100vh;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  height: 44px;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: .12em;
+  color: var(--cyan);
+}
+
+.logo-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: blink 2s ease-in-out infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--text3);
+}
+
+.topbar-meta span { color: var(--text2); }
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 2px;
+  font-size: 10px;
+  letter-spacing: .1em;
+  font-weight: 600;
+  background: var(--green2);
+  color: var(--green);
+  border: 1px solid #2a5a35;
+}
+
+/* ── TABS ── */
+.tabs {
+  display: flex;
+  padding: 0 20px;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  gap: 0;
+}
+
+.tab {
+  padding: 10px 18px;
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text3);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all .15s;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.tab:hover { color: var(--text2); }
+.tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+/* ── STAT CARDS ── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+  background: var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.stat-card {
+  background: var(--bg1);
+  padding: 14px 16px;
+}
+
+.stat-label {
+  font-size: 9px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text3);
+  font-family: 'IBM Plex Mono', monospace;
+  margin-bottom: 6px;
+}
+
+.stat-value {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.stat-sub {
+  font-size: 10px;
+  color: var(--text3);
+  margin-top: 4px;
+}
+
+.green { color: var(--green); }
+.red { color: var(--red); }
+.blue { color: var(--blue); }
+.yellow { color: var(--yellow); }
+.cyan { color: var(--cyan); }
+.purple { color: var(--purple); }
+
+/* ── TRIAL BAR ── */
+.trial-bar-wrap {
+  height: 3px;
+  background: var(--bg3);
+  border-radius: 2px;
+  margin-top: 6px;
+  overflow: hidden;
+}
+.trial-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--purple), var(--cyan));
+  border-radius: 2px;
+  transition: width .5s ease;
+}
+
+/* ── MAIN LAYOUT ── */
+.main {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ── EQUITY CURVE ── */
+.equity-card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 14px 16px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.card-title {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+
+.equity-value {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+canvas { display: block; width: 100%; }
+
+/* ── WEATHER EVENTS ── */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+
+.weather-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.weather-card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.weather-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+}
+
+.weather-city {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.weather-date {
+  font-size: 10px;
+  color: var(--text3);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.trade-badge {
+  font-size: 9px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-weight: 600;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.trade-badge.buy { background: var(--green2); color: var(--green); border: 1px solid #2a5a35; }
+.trade-badge.watch { background: var(--blue2); color: var(--blue); border: 1px solid #2a3a5a; }
+
+.weather-card-body { padding: 10px 12px; }
+
+.weather-meta {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 11px;
+  color: var(--text2);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.weather-meta b { color: var(--text); }
+
+.best-gap {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green);
+  font-family: 'IBM Plex Mono', monospace;
+  margin-bottom: 8px;
+}
+
+.best-gap .idea {
+  font-size: 11px;
+  color: var(--text2);
+  font-weight: 400;
+}
+
+/* ── BUCKET BARS ── */
+.buckets { display: flex; flex-direction: column; gap: 5px; }
+
+.bucket-row {
+  display: grid;
+  grid-template-columns: 70px 1fr 50px 60px;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.bucket-label { color: var(--text3); text-align: right; }
+
+.bucket-bar-wrap {
+  position: relative;
+  height: 14px;
+  background: var(--bg3);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.bucket-bar-bot {
+  position: absolute;
+  left: 0; top: 0;
+  height: 100%;
+  background: var(--green2);
+  border-right: 2px solid var(--green);
+  transition: width .5s ease;
+  min-width: 2px;
+}
+
+.bucket-bar-market {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 10px;
+  background: var(--yellow);
+}
+
+.bucket-gap { text-align: right; font-weight: 600; }
+.bucket-action { text-align: center; }
+.gap-pos { color: var(--green); }
+.gap-neg { color: var(--red); }
+
+.buy-yes { color: var(--green); font-size: 9px; }
+.buy-no { color: var(--red); font-size: 9px; }
+
+.bucket-legend {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 9px;
+  color: var(--text3);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 1px;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+
+/* ── ALL SIGNALS TABLE ── */
+.table-card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+table { width: 100%; border-collapse: collapse; }
+
+thead tr {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  padding: 8px 12px;
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--text3);
+  font-family: 'IBM Plex Mono', monospace;
+  text-align: left;
+  font-weight: 400;
+}
+
+td {
+  padding: 9px 12px;
+  font-size: 11px;
+  color: var(--text2);
+  border-bottom: 1px solid var(--border);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: var(--bg2); }
+
+.strat-badge {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-family: 'IBM Plex Mono', monospace;
+  letter-spacing: .06em;
+}
+
+.strat-weather { background: #0a2a1a; color: var(--green); border: 1px solid #1a4a2a; }
+.strat-kraken  { background: var(--blue2); color: var(--blue); border: 1px solid #2a3a5a; }
+.strat-arb     { background: var(--yellow2); color: var(--yellow); border: 1px solid #4a3a1a; }
+
+.empty-state {
+  padding: 32px;
+  text-align: center;
+  color: var(--text3);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+}
+
+/* ── POSITIONS ── */
+.pos-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.pos-card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 12px 14px;
+}
+
+.pos-market {
+  font-size: 11px;
+  color: var(--text);
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+
+.pos-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.pos-meta-item .lbl { font-size: 9px; color: var(--text3); letter-spacing: .08em; text-transform: uppercase; }
+.pos-meta-item .val { font-size: 13px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; }
+
+/* ── FOOTER ── */
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+  font-size: 10px;
+  color: var(--text3);
+  font-family: 'IBM Plex Mono', monospace;
+  background: var(--bg1);
+}
+
+.scroll-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── SUMMARY BAR ── */
+.summary-bar {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 8px 14px;
+  font-size: 11px;
+  color: var(--text2);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.summary-bar b { color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    OSCAR
+    <span style="color:var(--text3);font-weight:300;font-size:11px;letter-spacing:.06em">/ WEATHER TERMINAL</span>
+  </div>
+  <div class="topbar-meta">
+    <span style="color:var(--text3)">BTC</span> <span id="btc-price">$—</span>
+    <span style="color:var(--text3)">TRIAL</span> <span id="trial-day" style="color:var(--purple)">—/7</span>
+    <span style="color:var(--text3)">UPDATED</span> <span id="last-updated">—</span>
+    <div class="status-pill">● RUNNING</div>
+  </div>
+</div>
+
+<!-- STAT CARDS -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Win Rate</div>
+    <div class="stat-value green" id="win-rate">—</div>
+    <div class="stat-sub" id="win-sub">resolved trades</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Trial P&L</div>
+    <div class="stat-value" id="trial-pnl">+$0.00</div>
+    <div class="stat-sub">7-day paper trial</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">P&L 24h</div>
+    <div class="stat-value" id="pnl-24h">+$0.00</div>
+    <div class="stat-sub">paper trading</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Bankroll</div>
+    <div class="stat-value blue" id="bankroll">$1,000</div>
+    <div class="trial-bar-wrap">
+      <div class="trial-bar-fill" id="trial-bar" style="width:14%"></div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Trades Placed</div>
+    <div class="stat-value" id="trades-placed">0</div>
+    <div class="stat-sub">this scan</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Weather signals</div>
+    <div class="stat-value cyan" id="weather-count">0</div>
+    <div class="stat-sub" id="weather-cities">0 cities scanned</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Markets analyzed</div>
+    <div class="stat-value" id="markets-count">0</div>
+    <div class="stat-sub" id="scan-time">—</div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="showTab('dashboard')">Dashboard</div>
+  <div class="tab" onclick="showTab('weather')">🌤 Weather events</div>
+  <div class="tab" onclick="showTab('positions')">Positions</div>
+  <div class="tab" onclick="showTab('signals')">All signals</div>
+</div>
+
+<!-- DASHBOARD TAB -->
+<div id="tab-dashboard" class="tab-pane active">
+  <div class="main">
+
+    <!-- Equity + summary row -->
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px">
+      <div class="equity-card">
+        <div class="card-header">
+          <div class="card-title">Equity curve — paper trial</div>
+          <div class="equity-value green" id="equity-val">+$0.00</div>
+        </div>
+        <canvas id="equity-canvas" height="80"></canvas>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="equity-card" style="flex:1">
+          <div class="card-title" style="margin-bottom:10px">Strategy breakdown</div>
+          <div style="display:flex;flex-direction:column;gap:8px" id="strat-breakdown">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:11px;color:var(--text2)">🌤 weather_noaa</span>
+              <span class="green" style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600" id="sb-weather">0</span>
+            </div>
+            <div style="height:1px;background:var(--border)"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:11px;color:var(--text2)">⚡ kraken_arb</span>
+              <span class="blue" style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600" id="sb-kraken">0</span>
+            </div>
+            <div style="height:1px;background:var(--border)"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:11px;color:var(--text2)">◈ pure_arb</span>
+              <span class="yellow" style="font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600" id="sb-arb">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="equity-card" style="flex:1">
+          <div class="card-title" style="margin-bottom:8px">Top weather edge</div>
+          <div id="top-edge-list" style="display:flex;flex-direction:column;gap:6px">
+            <div class="empty-state" style="padding:8px;font-size:10px">scanning...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary bar -->
+    <div class="summary-bar" id="summary-bar">
+      Waiting for scan data...
+    </div>
+
+    <!-- Top weather cards (top 3) -->
+    <div>
+      <div class="section-header">
+        <div class="section-title">Top opportunities this scan</div>
+        <div style="font-size:10px;color:var(--text3);font-family:'IBM Plex Mono',monospace" id="top-updated">—</div>
+      </div>
+      <div class="weather-grid" id="top-weather-cards">
+        <div style="grid-column:1/-1" class="empty-state">No weather signals yet — scanner runs every 5 min</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- WEATHER TAB -->
+<div id="tab-weather" class="tab-pane">
+  <div class="main">
+    <div class="section-header">
+      <div class="section-title">All weather events — <span id="w-event-count">0</span> signals</div>
+      <div style="font-size:10px;color:var(--text3);font-family:'IBM Plex Mono',monospace">NOAA vs Polymarket pricing</div>
+    </div>
+    <div class="weather-grid" id="all-weather-cards">
+      <div style="grid-column:1/-1" class="empty-state">No weather signals yet</div>
+    </div>
+  </div>
+</div>
+
+<!-- POSITIONS TAB -->
+<div id="tab-positions" class="tab-pane">
+  <div class="main">
+    <div class="section-header">
+      <div class="section-title">Open positions — <span id="pos-count">0</span> open</div>
+    </div>
+    <div class="pos-grid" id="pos-grid">
+      <div style="grid-column:1/-1" class="empty-state table-card">No open positions</div>
+    </div>
+    <div class="table-card" style="margin-top:4px">
+      <div style="padding:10px 14px;border-bottom:1px solid var(--br);display:flex;justify-content:space-between">
+        <div class="card-title">Closed positions</div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Market</th><th>Entry</th><th>Exit</th><th>Outcome</th><th>P&L</th><th>Date</th>
+          </tr>
+        </thead>
+        <tbody id="closed-tbody">
+          <tr><td colspan="7" class="empty-state">No closed positions yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SIGNALS TAB -->
+<div id="tab-signals" class="tab-pane">
+  <div class="main">
+    <div class="table-card">
+      <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between">
+        <div class="card-title">All signals this scan</div>
+        <div style="font-size:10px;color:var(--text3);font-family:'IBM Plex Mono',monospace" id="sig-count">0 signals</div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Market</th><th>Strategy</th><th>Signal</th>
+            <th>NOAA%</th><th>Market%</th><th>Edge%</th><th>EV/$</th><th>Bet</th>
+          </tr>
+        </thead>
+        <tbody id="signals-tbody">
+          <tr><td colspan="9" class="empty-state">no signals yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <div>strategies: weather_noaa · kraken_latency_arb · pure_arb &nbsp;·&nbsp; paper trial active</div>
+  <div class="scroll-hint">auto-refresh 15s &nbsp;·&nbsp; <span id="refresh-countdown" style="color:var(--purple)">15</span>s</div>
+</div>
+
+<script>
+// ── Tab switching ──
+function showTab(t) {
+  document.querySelectorAll('.tab').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(e=>e.classList.remove('active'));
+  document.querySelector(`[onclick="showTab('${t}')"]`).classList.add('active');
+  document.getElementById('tab-'+t).classList.add('active');
+}
+
+// ── Equity chart ──
+let equityData = [0];
+function drawEquity(canvas, data) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth, H = 80;
+  canvas.width = W; canvas.height = H;
+  ctx.clearRect(0, 0, W, H);
+  if (data.length < 2) {
+    ctx.fillStyle = '#1a2a3a';
+    ctx.fillRect(0, H/2-1, W, 2);
+    return;
+  }
+  const min = Math.min(...data), max = Math.max(...data);
+  const range = max - min || 1;
+  const pts = data.map((v, i) => ({
+    x: (i / (data.length-1)) * W,
+    y: H - ((v - min) / range) * (H - 10) - 5
+  }));
+  // Fill
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  const lastVal = data[data.length-1];
+  const col = lastVal >= 0 ? '#3fb950' : '#f85149';
+  grad.addColorStop(0, col+'33');
+  grad.addColorStop(1, col+'00');
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, H);
+  pts.forEach(p => ctx.lineTo(p.x, p.y));
+  ctx.lineTo(pts[pts.length-1].x, H);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+  // Line
+  ctx.beginPath();
+  pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+// ── Build weather card ──
+function buildWeatherCard(sig) {
+  const edge = sig.edge_pct || (sig.edge * 100) || 0;
+  const noaa = sig.confidence || sig.noaa_prob || 0;
+  const market = sig.market_price || sig.yes_price || 0;
+  const city = sig.city || sig.question?.match(/(NYC|Chicago|Miami|Dallas|Seattle|Atlanta)/i)?.[0] || '—';
+  const date = sig.date || '—';
+  const hasEdge = edge > 10;
+
+  // Bucket bar: bot = noaa, market = market price
+  const botPct = Math.min(noaa * 100, 100);
+  const mktPct = Math.min(market * 100, 100);
+
+  return `
+  <div class="weather-card">
+    <div class="weather-card-head">
+      <div>
+        <div class="weather-city">${city}</div>
+        <div class="weather-date">${date}</div>
+      </div>
+      <span class="trade-badge ${hasEdge ? 'buy' : 'watch'}">${hasEdge ? 'TRADE IDEA' : 'WATCHING'}</span>
+    </div>
+    <div class="weather-card-body">
+      <div class="weather-meta">
+        <span>Confidence <b>${(noaa*100).toFixed(0)}%</b></span>
+        <span>Market <b>${(market*100).toFixed(0)}%</b></span>
+      </div>
+      <div class="best-gap">
+        Best gap <span style="color:${edge>10?'var(--green)':'var(--yellow)'}">+${edge.toFixed(1)} pts</span>
+        <span class="idea"> — ${sig.reasoning || sig.reason || 'NOAA vs market'}</span>
+      </div>
+      <div class="buckets">
+        <div class="bucket-row">
+          <div class="bucket-label" style="font-size:9px;text-align:right">BOT CHANCE</div>
+          <div class="bucket-bar-wrap">
+            <div class="bucket-bar-bot" style="width:${botPct}%"></div>
+            <div class="bucket-bar-market" style="left:${mktPct}%"></div>
+          </div>
+          <div class="bucket-gap gap-pos">+${edge.toFixed(1)}</div>
+          <div class="bucket-action buy-yes">BUY YES</div>
+        </div>
+      </div>
+      <div class="bucket-legend">
+        <span><span class="legend-dot" style="background:var(--green2);border:1px solid var(--green)"></span>Bot chance</span>
+        <span><span class="legend-dot" style="background:var(--yellow);width:2px;border-radius:0"></span>Market chance</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Build positions ──
+function buildPosCard(p, i) {
+  const upnl = p.unrealized_pnl || 0;
+  const strat = p.strategy || 'weather_noaa';
+  const badge = strat.includes('weather') ? 'strat-weather' : strat.includes('kraken') ? 'strat-kraken' : 'strat-arb';
+  return `
+  <div class="pos-card">
+    <div class="pos-market">${p.question || p.market || '—'}</div>
+    <div class="pos-meta" style="grid-template-columns:repeat(4,1fr)">
+      <div class="pos-meta-item">
+        <div class="lbl">Entry</div>
+        <div class="val">${p.entry_price!=null?(p.entry_price*100).toFixed(0)+'%':'—'}</div>
+      </div>
+      <div class="pos-meta-item">
+        <div class="lbl">Current</div>
+        <div class="val">${p.current_price!=null?(p.current_price*100).toFixed(0)+'%':'—'}</div>
+      </div>
+      <div class="pos-meta-item">
+        <div class="lbl">Unreal P&L</div>
+        <div class="val ${upnl>=0?'green':'red'}">${upnl>=0?'+':''}\$${upnl.toFixed(2)}</div>
+      </div>
+    </div>
+    <div style="margin-top:8px"><span class="strat-badge ${badge}">${strat}</span></div>
+  </div>`;
+}
+
+// ── Main data load ──
+async function load() {
+  try {
+    const d = await (await fetch('/status')).json();
+
+    // Top bar
+    if (d.btc_price) document.getElementById('btc-price').textContent = '$' + Number(d.btc_price).toLocaleString(undefined,{maximumFractionDigits:0});
+    document.getElementById('trial-day').textContent = (d.trial_day||1) + '/7';
+    document.getElementById('last-updated').textContent = new Date().toUTCString().slice(17,25) + ' UTC';
+    document.getElementById('trial-bar').style.width = ((d.trial_day||1)/7*100) + '%';
+
+    // Stats
+    const tp = d.trial_pnl_total || 0;
+    const tpEl = document.getElementById('trial-pnl');
+    tpEl.textContent = (tp>=0?'+$':'-$') + Math.abs(tp).toFixed(2);
+    tpEl.className = 'stat-value ' + (tp>=0?'green':'red');
+
+    const p24 = d.pnl_24h || 0;
+    const p24El = document.getElementById('pnl-24h');
+    p24El.textContent = (p24>=0?'+$':'-$') + Math.abs(p24).toFixed(2);
+    p24El.className = 'stat-value ' + (p24>=0?'green':'red');
+
+    document.getElementById('equity-val').textContent = (tp>=0?'+$':'-$') + Math.abs(tp).toFixed(2);
+    document.getElementById('equity-val').className = 'equity-value ' + (tp>=0?'green':'red');
+
+    const bk = d.trial_bankroll || 1000;
+    document.getElementById('bankroll').textContent = '$' + bk.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+
+    document.getElementById('trades-placed').textContent = d.trades_placed || 0;
+    document.getElementById('markets-count').textContent = d.markets_analyzed || 0;
+
+    if (d.last_scan) {
+      const ls = new Date(d.last_scan);
+      document.getElementById('scan-time').textContent = ls.toUTCString().slice(17,25) + ' UTC';
+      document.getElementById('top-updated').textContent = 'updated ' + ls.toUTCString().slice(17,25);
+    }
+
+    // Strategy breakdown
+    const sb = d.strategy_breakdown || {};
+    document.getElementById('sb-weather').textContent = sb.weather_signals || 0;
+    document.getElementById('sb-kraken').textContent = sb.kraken_signals || 0;
+    document.getElementById('sb-arb').textContent = sb.arb_signals || 0;
+    document.getElementById('weather-count').textContent = sb.weather_signals || 0;
+
+    // Summary bar
+    const ws = d.top_weather_signals || [];
+    const allSigs = d.signals || [];
+    document.getElementById('summary-bar').innerHTML =
+      `Found <b>${allSigs.length}</b> signals · <b>${ws.length}</b> weather opportunities · <b>${d.trades_placed||0}</b> trades placed this scan`;
+    document.getElementById('w-event-count').textContent = allSigs.filter(s=>s.strategy==='weather_noaa').length;
+
+    // Equity curve (simulate with pnl data)
+    equityData.push(tp);
+    if (equityData.length > 50) equityData.shift();
+    const canvas = document.getElementById('equity-canvas');
+    setTimeout(() => drawEquity(canvas, equityData), 50);
+
+    // Top edge list
+    const topEdge = ws.slice(0,3);
+    document.getElementById('top-edge-list').innerHTML = topEdge.length
+      ? topEdge.map(s => {
+          const e = s.edge_pct || (s.edge*100) || 0;
+          const city = s.city || '—';
+          return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px">
+            <span style="color:var(--text2)">${city} ${s.date||''}</span>
+            <span class="green" style="font-family:'IBM Plex Mono',monospace;font-weight:600">+${e.toFixed(1)}%</span>
+          </div>`;
+        }).join('<div style="height:1px;background:var(--border);margin:4px 0"></div>')
+      : '<div class="empty-state" style="padding:8px;font-size:10px">scanning...</div>';
+
+    // Weather cards
+    const topCards = ws.slice(0,3);
+    document.getElementById('top-weather-cards').innerHTML = topCards.length
+      ? topCards.map(s => buildWeatherCard(s)).join('')
+      : '<div style="grid-column:1/-1" class="empty-state">No weather signals yet — scanner runs every 5 min</div>';
+
+    // All weather tab
+    const allWeather = allSigs.filter(s=>s.strategy==='weather_noaa');
+    document.getElementById('all-weather-cards').innerHTML = allWeather.length
+      ? allWeather.map(s => buildWeatherCard(s)).join('')
+      : '<div style="grid-column:1/-1" class="empty-state">No weather signals yet</div>';
+
+    // Open Positions
+    const pos = d.open_positions || [];
+    document.getElementById('pos-count').textContent = pos.length;
+    document.getElementById('pos-grid').innerHTML = pos.length
+      ? pos.map((p,i) => buildPosCard(p,i)).join('')
+      : '<div style="grid-column:1/-1" class="empty-state table-card">No open positions</div>';
+
+    // Closed Positions
+    const closed = d.closed_positions || [];
+    const closedEl = document.getElementById('closed-tbody');
+    if (closedEl) {
+      closedEl.innerHTML = closed.length
+        ? closed.map((p,i) => {
+            const pnl = p.pnl_usd || 0;
+            const outcome = p.outcome || 'unknown';
+            const outcomeColor = outcome === 'win' ? 'var(--green)' : outcome === 'loss' ? 'var(--red)' : 'var(--text3)';
+            return `<tr>
+              <td style="color:var(--text3)">${i+1}</td>
+              <td style="color:var(--text);max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.question||'—'}</td>
+              <td>${p.entry_price!=null?(p.entry_price*100).toFixed(0)+'%':'—'}</td>
+              <td>${p.exit_price!=null?(p.exit_price*100).toFixed(0)+'%':'—'}</td>
+              <td style="color:${outcomeColor};font-weight:600;text-transform:uppercase">${outcome}</td>
+              <td style="color:${pnl>=0?'var(--green)':'var(--red)'};font-weight:600">${pnl>=0?'+':''}\$${pnl.toFixed(2)}</td>
+              <td style="color:var(--text3);font-size:10px">${p.ts?new Date(p.ts).toUTCString().slice(5,16):'—'}</td>
+            </tr>`;
+  }).join('')
+        : '<tr><td colspan="7" class="empty-state">No closed positions yet</td></tr>';
+    }
+
+    // All signals table
+    document.getElementById('sig-count').textContent = allSigs.length + ' signals';
+    document.getElementById('signals-tbody').innerHTML = allSigs.length
+      ? allSigs.map((s,i) => {
+          const strat = s.strategy || 'unknown';
+          const badge = strat.includes('weather')?'strat-weather':strat.includes('kraken')?'strat-kraken':'strat-arb';
+          const edge = s.edge_pct!=null?s.edge_pct:((s.edge||0)*100);
+          const noaa = s.confidence || s.noaa_prob || 0;
+          const mkt = s.market_price || s.yes_price || 0;
+          const sig = s.signal || s.recommendation || 'HOLD';
+          const sigColor = sig==='BUY_YES'?'var(--green)':sig==='BUY_NO'?'var(--red)':'var(--text3)';
+          return `<tr>
+            <td style="color:var(--text3)">${i+1}</td>
+            <td style="color:var(--text);max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.question||'—'}</td>
+            <td><span class="strat-badge ${badge}">${strat}</span></td>
+            <td style="color:${sigColor};font-weight:600">${sig}</td>
+            <td class="green">${noaa?(noaa*100).toFixed(0)+'%':'—'}</td>
+            <td>${mkt?(mkt*100).toFixed(0)+'%':'—'}</td>
+            <td style="color:${Math.abs(edge)>10?'var(--green)':'var(--text3)'};font-weight:${Math.abs(edge)>10?'600':'400'}}">${edge>=0?'+':''}${edge.toFixed(1)}%</td>
+            <td>${s.ev_per_dollar!=null?'$'+s.ev_per_dollar.toFixed(3):'—'}</td>
+            <td style="color:var(--purple)">${s.bet_size||s.bet_usd?'$'+(s.bet_size||s.bet_usd).toFixed(0):'—'}</td>
+          </tr>`;
+        }).join('')
+      : '<tr><td colspan="9" class="empty-state">no signals yet</td></tr>';
+
+  } catch(e) {
+    console.error('Load error:', e);
+  }
+}
+
+// ── Countdown ──
+let countdown = 15;
+setInterval(() => {
+  countdown--;
+  document.getElementById('refresh-countdown').textContent = countdown;
+  if (countdown <= 0) { countdown = 15; load(); }
+}, 1000);
+
+// Initial load
+load();
+</script>
+</body>
+</html>

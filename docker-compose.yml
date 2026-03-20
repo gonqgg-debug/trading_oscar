@@ -1,0 +1,49 @@
+version: "3.9"
+
+services:
+  # ─── OpenClaw runtime ───────────────────
+  openclaw:
+    image: openclaw/openclaw:latest
+    container_name: openclaw
+    restart: unless-stopped
+    ports:
+      - "18789:18789"     # gateway API
+    volumes:
+      - ./skills:/app/skills          # tus skills montadas en caliente
+      - openclaw_data:/data           # memoria persistente (SQLite, logs)
+    env_file:
+      - .env
+    environment:
+      - PLATFORM=telegram
+      - SKILLS_DIR=/app/skills
+      - MEMORY_DB_PATH=/data/openclaw_memory.db
+      - LOG_LEVEL=INFO
+
+  # ─── Cron scheduler ─────────────────────
+  # Alternativa: OpenClaw tiene cron incorporado.
+  # Este servicio es un fallback si OpenClaw no lo soporta.
+  scheduler:
+    image: python:3.11-slim
+    container_name: poly_scheduler
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./skills/market_scanner:/app
+      - openclaw_data:/data
+    env_file:
+      - .env
+    environment:
+      - MEMORY_DB_PATH=/data/openclaw_memory.db
+    command: >
+      bash -c "
+        pip install -r /app/../../../requirements.txt -q &&
+        while true; do
+          python market_scanner.py;
+          sleep 300;
+        done
+      "
+    depends_on:
+      - openclaw
+
+volumes:
+  openclaw_data:
