@@ -9,7 +9,6 @@ Called by market_scanner.py at the end of each scan, and by the "improve bot" co
 """
 
 import os
-import sys
 import subprocess
 import logging
 from datetime import datetime, timezone

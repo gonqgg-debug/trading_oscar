@@ -6,7 +6,7 @@ Si el win rate cae debajo del threshold → genera tarea para Codex/GPT-4
 """
 
 import os
-import json
+import sys
 import logging
 import subprocess
 import tempfile
@@ -175,7 +175,7 @@ def _test_and_deploy(patched_code: str, stats) -> bool:
         tmp_path = f.name
 
     result = subprocess.run(
-        ["python", "-c", f"import ast; ast.parse(open('{tmp_path}').read()); print('OK')"],
+        [sys.executable, "-c", f"import ast; ast.parse(open({tmp_path!r}).read()); print('OK')"],
         capture_output=True, text=True, timeout=10,
     )
     if result.returncode != 0 or "OK" not in result.stdout:

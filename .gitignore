@@ -1,4 +1,5 @@
 .env
+.env.staging
 .venv/
 venv/
 __pycache__/
@@ -12,3 +13,5 @@ logs/
 *.log
 .codex_running
 data/*.db
+results.tsv
+polymarket_bot_for_mac.tar.gz

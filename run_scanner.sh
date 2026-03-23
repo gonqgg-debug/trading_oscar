@@ -1,12 +1,11 @@
 #!/bin/bash
-LOCKFILE=/tmp/scanner.lock
-if [ -f "$LOCKFILE" ]; then
-  echo "Scanner already running, skipping"
+# Advisory lock: released automatically when this shell exits (crash-safe; no stale touch/rm).
+exec 9>/tmp/scanner.lock
+if ! flock -n 9; then
+  echo "$(date -Is) Scanner already running, skipping"
   exit 0
 fi
-touch $LOCKFILE
 cd /root/polymarket_bot
 source venv/bin/activate
 set -a && source .env && set +a
 python3 skills/market_scanner/market_scanner.py
-rm $LOCKFILE

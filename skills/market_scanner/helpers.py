@@ -7,7 +7,9 @@ Utilidades para market_scanner:
 - send_telegram(): envía mensajes al bot de Telegram
 """
 
+import json
 import os
+import re
 import time
 import logging
 import requests
@@ -15,7 +17,6 @@ from exa_py import Exa
 from exa_py.api import ContentsOptions, HighlightsContentsOptions
 
 from collections import deque
-import statistics
 
 log = logging.getLogger("helpers")
 
@@ -77,7 +78,6 @@ def get_btc_delta(symbol: str = "BTCUSDT", interval: str = "5m", limit: int = 2)
 _momentum_cache = {"data": None, "ts": 0}
 
 def get_btc_momentum(last_n: int = 3) -> dict:
-    import time
     now = time.time()
     if _momentum_cache["data"] and (now - _momentum_cache["ts"]) < 290:
         return _momentum_cache["data"]
@@ -254,7 +254,6 @@ def get_btc_oracle() -> dict:
         ev = r.json()[0]
 
         points = []
-        import re
         for m in ev.get("markets", []):
             q = m.get("question") or ""
             mth = re.search(r"\$([0-9][0-9,]*)", q)

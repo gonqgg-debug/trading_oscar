@@ -20,6 +20,14 @@ from datetime import datetime, timezone
 import requests
 from pathlib import Path
 
+try:
+    from dotenv import load_dotenv
+
+    _REPO_ROOT = Path(__file__).resolve().parents[2]
+    load_dotenv(_REPO_ROOT / ".env")
+except Exception:
+    pass
+
 log = logging.getLogger("market_cache")
 
 CACHE_PATH      = os.environ.get("MARKET_CACHE_PATH", "/data/market_cache.json")
@@ -214,8 +222,6 @@ def _fetch_level_markets(max_pages: int = LEVEL_MAX_PAGES) -> list:
     page = 0
     now = datetime.now(timezone.utc)
 
-    level_words = ["reach", "touch", "above", "below", "hit"]
-
     while page < max_pages and len(results) < TARGET_LEVEL_MARKETS:
         try:
             params = {}
@@ -266,10 +272,52 @@ def _fetch_level_markets(max_pages: int = LEVEL_MAX_PAGES) -> list:
     return results
 
 
+def _fetch_politics_events(max_events: int = 30) -> list:
+    """Lightweight Gamma tag fetch for politics/elections (best-effort)."""
+    results = []
+    try:
+        r = requests.get(
+            f"{GAMMA_BASE}/events",
+            params={"tag_slug": "politics", "limit": max_events, "active": "true"},
+            timeout=12,
+        )
+        r.raise_for_status()
+        body = r.json()
+        events = body if isinstance(body, list) else body.get("data") or body.get("events") or []
+    except Exception as e:
+        log.debug(f"Politics events fetch failed: {e}")
+        return results
+
+    seen = set()
+    for ev in events or []:
+        m = _gamma_event_to_market(ev)
+        if not m or not m.get("accepting_orders"):
+            continue
+        cid = m.get("condition_id")
+        if not cid or cid in seen:
+            continue
+        seen.add(cid)
+        m["market_type"] = "politics"
+        results.append(m)
+    return results
+
+
 def refresh_cache(poly, max_pages: int = DEFAULT_MAX_PAGES) -> list:
     log.info(f"Refreshing market cache — fetching up to {max_pages} pages")
     start = time.time()
     markets = _fetch_markets(poly, max_pages=max_pages)
+    if os.environ.get("ENABLE_EXTENDED_MARKET_CACHE", "true").lower() == "true":
+        try:
+            markets = list(markets)
+            extra = _fetch_oracle_markets() + _fetch_level_markets() + _fetch_politics_events()
+            seen = {m.get("condition_id") for m in markets if m.get("condition_id")}
+            for m in extra:
+                cid = m.get("condition_id")
+                if cid and cid not in seen:
+                    seen.add(cid)
+                    markets.append(m)
+        except Exception as e:
+            log.warning(f"Extended cache merge failed: {e}")
     elapsed = time.time() - start
 
     Path(CACHE_PATH).parent.mkdir(parents=True, exist_ok=True)

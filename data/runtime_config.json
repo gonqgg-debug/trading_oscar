@@ -1,0 +1,46 @@
+{
+  "trading_enabled": true,
+  "pause_until": null,
+  "manual_stop": false,
+  "strategies": {
+    "weather": true,
+    "pure_arb": true,
+    "latency_arb": true,
+    "crypto": null,
+    "politics": null
+  },
+  "autoresearch_enabled": false,
+  "risk": {
+    "min_edge": 0.08,
+    "kelly_fraction": null,
+    "max_single_position_usd": null,
+    "paper_bankroll": null,
+    "daily_drawdown_limit_pct": null
+  },
+  "weather": {
+    "max_slippage": 0.05,
+    "min_volume": 10.0,
+    "min_hours_to_resolution": 2.0,
+    "max_hours_to_resolution": 72.0,
+    "max_yes_price": 0.85,
+    "min_yes_price": 0.04,
+    "stop_loss_pct": 0.24,
+    "trail_arm_pct": 0.28,
+    "trail_arm_min_points": 0.05,
+    "stop_abs_min_points": 0.04,
+    "stop_tier_entry_max": 0.1,
+    "forecast_shift_buffer_f": 3.5,
+    "forecast_shift_only_if_underwater": true,
+    "reentry_cooldown_hours": 6.0,
+    "use_claude_buckets": false,
+    "min_bucket_model_edge": 0.08,
+    "low_price_edge_threshold": 0.1,
+    "min_bucket_model_edge_low_price": 0.16,
+    "min_bucket_model_prob": 0.04,
+    "micro_price_threshold": 0.1,
+    "micro_price_stake_mult": 0.5,
+    "calibration_min_trades": 10
+  },
+  "updated_at": "2026-03-24T00:00:00.000000+00:00",
+  "updated_by": "weather: higher win rate — stricter edge/prob, wider stops, slower trail, forecast-shift only if underwater"
+}

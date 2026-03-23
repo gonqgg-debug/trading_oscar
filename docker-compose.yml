@@ -1,39 +1,47 @@
-version: "3.9"
+# No top-level `version:` (obsolete in Compose v2).
 
 services:
   # ─── OpenClaw runtime ───────────────────
   openclaw:
-    image: openclaw/openclaw:latest
+    # Docker Hub openclaw/openclaw is often denied; GHCR is the reliable pull.
+    image: ghcr.io/openclaw/openclaw:latest
     container_name: openclaw
     restart: unless-stopped
     ports:
       - "18789:18789"     # gateway API
     volumes:
-      - ./skills:/app/skills          # tus skills montadas en caliente
-      - openclaw_data:/data           # memoria persistente (SQLite, logs)
+      - ./skills:/app/skills
+      - ./data:/data
     env_file:
       - .env
     environment:
-      - PLATFORM=telegram
-      - SKILLS_DIR=/app/skills
-      - MEMORY_DB_PATH=/data/openclaw_memory.db
-      - LOG_LEVEL=INFO
+      PLATFORM: telegram
+      SKILLS_DIR: /app/skills
+      MEMORY_DB_PATH: /data/openclaw_memory.db
+      LOG_LEVEL: INFO
+      # In-container paths (host ./data → /data). Avoid relying on Compose interpolating `.env`
+      # ($btc etc.); still set here so the container always gets sane defaults if env_file differs.
+      MARKET_CACHE_PATH: /data/market_cache.json
+      # $$ → literal $ in Compose so the value is bitcoin,btc,$btc,xbt,₿
+      BTC_ONLY_KEYWORDS: "bitcoin,btc,$$btc,xbt,₿"
 
-  # ─── Cron scheduler ─────────────────────
-  # Alternativa: OpenClaw tiene cron incorporado.
-  # Este servicio es un fallback si OpenClaw no lo soporta.
+  # ─── Cron scheduler (DO NOT run with PM2 oscar-scanner or host cron scanner) ───
   scheduler:
+    profiles:
+      - legacy-scheduler
     image: python:3.11-slim
     container_name: poly_scheduler
     restart: unless-stopped
     working_dir: /app
     volumes:
       - ./skills/market_scanner:/app
-      - openclaw_data:/data
+      - ./data:/data
     env_file:
       - .env
     environment:
-      - MEMORY_DB_PATH=/data/openclaw_memory.db
+      MEMORY_DB_PATH: /data/openclaw_memory.db
+      MARKET_CACHE_PATH: /data/market_cache.json
+      BTC_ONLY_KEYWORDS: "bitcoin,btc,$$btc,xbt,₿"
     command: >
       bash -c "
         pip install -r /app/../../../requirements.txt -q &&
@@ -44,6 +52,3 @@ services:
       "
     depends_on:
       - openclaw
-
-volumes:
-  openclaw_data:
